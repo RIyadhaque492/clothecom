@@ -19,7 +19,20 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 CREATE TABLE IF NOT EXISTS products (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, collection TEXT, price INTEGER NOT NULL, sale_price INTEGER,
-  image TEXT, url TEXT, stock INTEGER NOT NULL DEFAULT 100, active INTEGER NOT NULL DEFAULT 1
+  image TEXT, url TEXT, stock INTEGER NOT NULL DEFAULT 100, active INTEGER NOT NULL DEFAULT 1,
+  description TEXT, sizes TEXT, colors TEXT, extra_images TEXT, sku TEXT, created_at BIGINT
+);
+
+CREATE TABLE IF NOT EXISTS collections (
+  slug TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, seo_title TEXT, meta_description TEXT,
+  sort INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS pages (
+  slug TEXT PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL DEFAULT '', seo_title TEXT, meta_description TEXT,
+  focus_keyword TEXT, status TEXT NOT NULL DEFAULT 'draft', updated_at BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS redirects (
+  id {{ID}}, from_path TEXT UNIQUE NOT NULL, to_path TEXT NOT NULL, code INTEGER NOT NULL DEFAULT 301
 );
 
 CREATE TABLE IF NOT EXISTS admins (
@@ -140,7 +153,7 @@ if (isPg) {
     let st = cache.get(s);
     if (!st) { st = sqlite.prepare(s); cache.set(s, st); }
     const args = params.map((v) => (v === undefined ? null : v));
-    if (/^\s*(select|with)\b/i.test(s) || /\breturning\b/i.test(s)) { const rows = st.all(...args); return { rows, rowCount: rows.length }; }
+    if (/^\s*(select|with|pragma)\b/i.test(s) || /\breturning\b/i.test(s)) { const rows = st.all(...args); return { rows, rowCount: rows.length }; }
     return { rows: [], rowCount: Number(st.run(...args).changes) };
   });
   base = exec;
@@ -186,6 +199,24 @@ async function seed(t) {
   for (const c of coupons) await t.run('INSERT INTO coupons (code,type,value,min_subtotal,max_discount,usage_limit,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING', [...c, now()]);
 }
 
+/** Adds the newer product columns to databases created by an earlier version. */
+async function migrate(t) {
+  const cols = ['description TEXT', 'sizes TEXT', 'colors TEXT', 'extra_images TEXT', 'sku TEXT', 'created_at BIGINT'];
+  if (isPg) { for (const c of cols) await t.q(`ALTER TABLE products ADD COLUMN IF NOT EXISTS ${c}`); return; }
+  const have = new Set((await t.all('PRAGMA table_info(products)')).map((r) => r.name));
+  for (const c of cols) if (!have.has(c.split(' ')[0])) await t.q(`ALTER TABLE products ADD COLUMN ${c}`);
+}
+
+const COLLECTIONS = [['formal', 'Formal Shirts'], ['casual', 'Casual Shirts'], ['oxford', 'Oxford Shirts'], ['checks', 'Checks & Stripes'],
+  ['denim', 'Denim Shirts'], ['printed', 'Printed Shirts'], ['linen', 'Linen Shirts']];
+async function seedContent(t) {
+  let i = 0;
+  for (const [slug, name] of COLLECTIONS) await t.run('INSERT INTO collections (slug,name,sort) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [slug, name, i++]);
+  const def = { store_name: 'Velora', tagline: 'Everyday shirts, made well.', delivery_estimate: 'Dhaka 1-3 working days, outside Dhaka 3-5 days', return_days: '7',
+    seo_sep: '|', tw_card: 'summary_large_image', px_events: 'PageView,ViewContent,AddToCart,InitiateCheckout,Purchase', announce_on: '1' };
+  for (const [k, v] of Object.entries(def)) await t.run('INSERT INTO settings (key,value) VALUES ($1,$2) ON CONFLICT DO NOTHING', [k, v]);
+}
+
 let initPromise;
 function init() {
   if (!initPromise) {
@@ -196,11 +227,13 @@ function init() {
         await tx(async (t) => {
           await t.q('SELECT pg_advisory_xact_lock(727001)');
           await t.q(schemaFor(true));
+          await migrate(t);
           await seed(t);
+          await seedContent(t);
         });
       } else {
         base._exec(schemaFor(false));
-        await tx(seed);
+        await tx(async (t) => { await migrate(t); await seed(t); await seedContent(t); });
       }
     })();
   }

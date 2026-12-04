@@ -50,6 +50,11 @@ async function login(req, res, email, password) {
   return { id: admin.id, email: admin.email };
 }
 
+async function checkPassword(email, password) {
+  const admin = await db.one('SELECT pass_hash FROM admins WHERE email = $1', [String(email).toLowerCase()]);
+  return !!admin && verifyPassword(String(password), admin.pass_hash);
+}
+
 async function currentAdmin(req) {
   const token = parseCookies(req)[COOKIE];
   if (!token) return null;
@@ -69,4 +74,4 @@ async function logout(req, res) {
 }
 setInterval(() => { db.run('DELETE FROM sessions WHERE expires_at < $1', [db.now()]).catch(() => {}); }, 3600_000).unref();
 
-module.exports = { ensureAdmin, upsertAdmin, login, logout, currentAdmin, requireAdmin };
+module.exports = { ensureAdmin, upsertAdmin, login, logout, checkPassword, currentAdmin, requireAdmin };

@@ -19,28 +19,18 @@
 </aside>
 <div class="scrim"></div>
 <div class="main">
-  <div class="demo">Design preview — the admin is not connected to a database yet, so changes are not saved.</div>
   <header class="top">
     <button class="menu-btn" type="button" data-menu aria-label="Open menu"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
     <label class="top-search"><span class="sr">Search</span><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input type="search" placeholder="Search orders, products, customers…"></label>
-    <div class="top-right"><button class="ibtn" type="button" aria-label="Notifications" data-toast="You have 2 new orders"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="dot"></span></button>
+    <div class="top-right"><button class="ibtn" type="button" aria-label="Notifications" data-toast="Open Orders to see the latest orders"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="dot"></span></button>
     <div class="me"><span class="avatar">A</span><span>Admin<small>Store owner</small></span></div></div>
   </header>
-  <main class="content" id="main">
-    <div class="page-head"><div><h1>Edit page</h1><p>Delivery & returns</p></div><div class="page-actions"><a class="btn" href="pages.html">← Pages</a></div></div>
-<div class="cols"><div>
-  <section class="card"><div class="field"><label for="p-name">Page title</label><input id="p-name" type="text" value="Delivery &amp; returns" placeholder="" ></div><div class="field"><label for="p-slug">URL slug</label><input id="p-slug" type="text" value="delivery-returns" placeholder="" ></div>
-    <div class="field"><label>Content</label><div data-rte><div class="rte-bar"><button type="button" data-cmd="bold"><b>B</b></button><button type="button" data-cmd="italic"><i>I</i></button><button type="button" data-cmd="formatBlock" data-val="h3">H</button><button type="button" data-cmd="insertUnorderedList">•</button><button type="button" data-cmd="createLink">🔗</button></div>
-    <div class="rte-area" id="p-desc" contenteditable="true"><p>We deliver all over Bangladesh. Delivery inside Dhaka takes 1–2 working days; outside Dhaka takes 3–5 working days.</p><p>Not happy with your shirt? Return it within 7 days for an exchange or refund.</p></div></div></div></section>
-  <section class="card" data-seo data-template="%title% | %sitename%" data-site="https://YOUR-USERNAME.github.io/YOUR-REPO" data-sitename="Velora"><div class="head"><h2>SEO</h2><span class="score" data-score>0/0</span></div>
-    <div class="serp"><div class="serp-site"><span class="serp-fav">V</span><div><div style="font-size:14px">Velora</div><div class="serp-url" data-serp-url></div></div></div><div class="serp-title" data-serp-title></div><div class="serp-desc" data-serp-desc></div></div>
-    <div class="mt"><div class="field"><label for="seo-kw">Focus keyword</label><input id="seo-kw" type="text" value="delivery and returns" placeholder="" ></div><div class="field"><label for="seo-title">SEO title<span class="counter" data-count="seo-title" data-max="60"></span></label><input id="seo-title" type="text" value="" placeholder="" ></div><div class="field"><label for="seo-desc">Meta description<span class="counter" data-count="seo-desc" data-max="160"></span></label><textarea id="seo-desc" rows="3" class="" placeholder="" ></textarea></div></div><ul class="checks" data-checks></ul></section></div>
-  <aside><section class="card"><h2>Publish</h2><div class="field"><label for="pg-st">Status</label><select id="pg-st"><option>Published</option><option>Draft</option></select></div><div class="toggle-row"><label class="switch"><input type="checkbox" checked  aria-label="Show in footer menu"><i></i></label><div class="txt"><strong>Show in footer menu</strong></div></div><button class="btn btn-primary" type="button" data-toast="Saved (demo — nothing is stored yet)">Update page</button></section></aside></div>
+  <main class="content" id="main"><div id="app" data-page="page-edit"><p class="muted">Loading…</p></div>
   </main>
 </div>
 </div>
 
 <script src="../assets/js/admin.js"></script>
-<script src="../assets/js/admin-live.js"></script>
+<script src="../assets/js/admin-site.js"></script>
 </body>
 </html>

@@ -9,8 +9,12 @@ const { HttpError, Router, sendJson, isHttps } = require('./lib/http');
 
 const storeRoutes = require('./routes/store');
 const adminRoutes = require('./routes/admin');
+const contentRoutes = require('./routes/admin-content');
+const site = require('./lib/site');
 const router = new Router();
-router.routes = [...storeRoutes.routes, ...adminRoutes.routes];
+router.routes = [...storeRoutes.routes, ...adminRoutes.routes, ...contentRoutes.routes];
+router.get('/api/site', async ({ res }) => { res.setHeader('Cache-Control', 'public, max-age=30'); sendJson(res, 200, await site.publicSite()); });
+router.get('/api/catalog', async ({ res }) => { res.setHeader('Cache-Control', 'public, max-age=15'); sendJson(res, 200, await site.publicCatalog()); });
 
 // Schema + seed data + first admin; the server only starts listening once this is done.
 const ready = db.init().then(() => auth.ensureAdmin());
@@ -43,7 +47,34 @@ function sameOriginOrExempt(req, pathname) {
   } catch (_) { return false; }
 }
 
+function sendHtml(req, res, status, html) {
+  res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+  res.end(req.method === 'HEAD' ? undefined : html);
+}
+function sendText(req, res, type, body) {
+  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=300' });
+  res.end(req.method === 'HEAD' ? undefined : body);
+}
+
+/** Pages whose content lives in the database, plus redirects. Returns true when the request was handled. */
+async function serveDynamic(req, res, pathname) {
+  if (!pathname.startsWith('/admin')) {
+    const rd = await site.redirectFor(pathname);
+    if (rd) { res.writeHead(rd.code, { Location: rd.to_path }); res.end(); return true; }
+  }
+  if (pathname === '/assets/js/tracking.js') { res.writeHead(200, { 'Content-Type': MIME['.js'], 'Cache-Control': 'no-cache' }); res.end(req.method === 'HEAD' ? undefined : await site.trackingJs()); return true; }
+  if (pathname === '/assets/js/products-data.js') { res.writeHead(200, { 'Content-Type': MIME['.js'], 'Cache-Control': 'no-cache' }); res.end(req.method === 'HEAD' ? undefined : await site.productsJs()); return true; }
+  if (pathname === '/robots.txt') { sendText(req, res, 'text/plain; charset=utf-8', await site.robotsTxt(req)); return true; }
+  if (pathname === '/sitemap.xml') { sendText(req, res, 'application/xml', await site.sitemapXml(req)); return true; }
+  let m = /^\/product\/([a-z0-9-]{1,80})\/?$/.exec(pathname);
+  if (m) { const h = await site.renderProduct(req, m[1]); if (h) sendHtml(req, res, 200, h); else notFound(res); return true; }
+  m = /^\/page\/([a-z0-9-]{1,80})\/?$/.exec(pathname);
+  if (m) { const h = await site.renderPage(req, m[1]); if (h) sendHtml(req, res, 200, h); else notFound(res); return true; }
+  return false;
+}
+
 async function serveStatic(req, res, pathname) {
+  if (await serveDynamic(req, res, pathname)) return;
   let rel = decodeURIComponent(pathname);
   if (rel.endsWith('/')) rel += 'index.html';
   const file = path.resolve(config.publicDir, '.' + rel);
@@ -60,6 +91,7 @@ async function serveStatic(req, res, pathname) {
   if (st.isDirectory()) { res.writeHead(302, { Location: pathname.replace(/\/?$/, '/') }); return res.end(); }
   const ext = path.extname(file).toLowerCase();
   const html = ext === '.html';
+  if (html && segs[0] !== 'admin') { const out = await site.renderStatic(req, file); return out === null ? notFound(res) : sendHtml(req, res, 200, out); }
   res.writeHead(200, {
     'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Length': st.size,
     'Cache-Control': html || segs[0] === 'admin' || ['.js', '.css'].includes(ext) ? 'no-cache' : 'public, max-age=86400'
@@ -88,6 +120,7 @@ const server = http.createServer(async (req, res) => {
     if (!m) throw new HttpError(404, 'Not found');
     if (m.methodNotAllowed) throw new HttpError(405, 'Method not allowed');
     await m.handler({ req, res, url, query: url.searchParams, params: m.params });
+    if (req.method !== 'GET' && pathname.startsWith('/api/admin/')) site.clearCache(); // admin edits show on the shop immediately
   } catch (e) {
     if (res.headersSent) return res.end();
     const status = e instanceof HttpError ? e.status : 500;

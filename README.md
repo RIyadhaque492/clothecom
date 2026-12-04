@@ -56,3 +56,10 @@ Any host that runs Node 22.5+ (VPS, Railway, Render…) with a persistent disk f
 
 Vercel has no writable disk, so `DATABASE_URL` (Neon) is required there. `vercel.json` routes everything through `api/index.js`.
 To change the admin password later, run `npm run admin:set -- email newpassword` on your computer with the same `DATABASE_URL` in `.env`.
+
+## Admin pages (all live)
+
+Dashboard, Orders, Tracking, Payments, Coupons, Products (add/edit/stock/price/images), Customers, Settings (delivery fees, bKash/Nagad numbers, store details, password),
+Collections, Banners (home slides + announcement bar), Pages (custom pages at /page/<address>), SEO (+ redirects, robots, sitemap), Pixels & tracking, Couriers.
+Shirts you add appear at /product/<id>, in the shop list and in their collection. The 11 original shirts keep their own page files: price, stock,
+visibility and collection are live, but their text, photos and size chips are edited in the HTML files. Images are links (no file upload, because Vercel has no disk).
