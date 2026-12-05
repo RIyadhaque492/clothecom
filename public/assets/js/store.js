@@ -37,7 +37,7 @@
   var cartState = { items: [], count: store.get('velora_cart_count', 0), subtotal: 0, discount: 0, shipping: null, total: 0, coupon: null, freeOver: V.freeOver || 0 };
   function setCart(c) { cartState = c; store.set('velora_cart_count', c.count || 0); badge(); return c; }
   function badge() {
-    $$('[data-cart-count]').forEach(function (b) { b.textContent = cartState.count; b.setAttribute('data-n', cartState.count); });
+    $$('[data-cart-count]').forEach(function (b) { var ch = b.textContent !== String(cartState.count); b.textContent = cartState.count; b.setAttribute('data-n', cartState.count); if (ch) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); } });
   }
   function refreshCart(district) { return api('/cart' + (district ? '?district=' + encodeURIComponent(district) : '')).then(setCart); }
   function trackPayload(items, orderId, total) {

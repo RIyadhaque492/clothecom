@@ -63,3 +63,9 @@ Dashboard, Orders, Tracking, Payments, Coupons, Products (add/edit/stock/price/i
 Collections, Banners (home slides + announcement bar), Pages (custom pages at /page/<address>), SEO (+ redirects, robots, sitemap), Pixels & tracking, Couriers.
 Shirts you add appear at /product/<id>, in the shop list and in their collection. The 11 original shirts keep their own page files: price, stock,
 visibility and collection are live, but their text, photos and size chips are edited in the HTML files. Images are links (no file upload, because Vercel has no disk).
+
+## Dark mode, language, animations
+
+Every shop and admin page has a moon/sun button (dark mode) and a বাং/EN button (Bengali / English) in the top bar; the choice is remembered in the browser.
+Translations live in `public/assets/js/i18n-store.js` and `i18n-admin.js` as `"English text": "বাংলা"` lines - add a line to translate anything still in English.
+Product names, order data and text you type in the admin are not translated. Animations switch off automatically for visitors who set "reduce motion".
