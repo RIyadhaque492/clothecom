@@ -167,3 +167,41 @@ h1,h2,h3,.logo{font-family:var(--serif)}
 :root:not([data-theme=dark]) .page-head .logo::first-letter{color:var(--accent)}
 .slide::before{opacity:.5}
 .page-head{background:radial-gradient(520px 150px at 50% 0,rgba(214,228,28,.22),transparent 70%)}
+
+/* ---------- v5.1 mobile drawer: black + lime, staggered motion ---------- */
+@keyframes vnavin{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+@keyframes vblob{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-26px,-34px) scale(1.15)}}
+@media (max-width:1024px){
+  .burger{background:rgba(255,255,255,.12);border-radius:14px;color:#fff!important;border:1px solid rgba(255,255,255,.18)}
+  .burger:hover,.burger:active{background:var(--lime);color:#111!important}
+  .nav{counter-reset:n;display:flex;flex-direction:column;width:min(86vw,360px);background:#0d0d0c;padding:92px 0 22px;overflow-y:auto;overflow-x:hidden;border-right:1px solid #262622;box-shadow:24px 0 60px rgba(0,0,0,.45);transition:transform .38s cubic-bezier(.2,.8,.2,1)}
+  .nav::before{content:"Velora";position:absolute;top:26px;left:26px;font:500 28px var(--serif);color:#fff;letter-spacing:-.01em}
+  .nav::after{content:"";position:absolute;right:-90px;bottom:60px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(214,228,28,.38),transparent 68%);filter:blur(6px);animation:vblob 9s ease-in-out infinite;pointer-events:none}
+  .nav>*{position:relative;z-index:1}
+  .nav a{counter-increment:n;display:flex;align-items:center;gap:14px;margin:2px 16px;padding:14px 16px;border:0;border-radius:18px;font-size:20px;font-weight:500;letter-spacing:-.01em;text-transform:none;color:#f2f2ea;transition:background .2s,color .2s,transform .2s}
+  .nav a::before{content:"0" counter(n);width:24px;font-size:12px;font-weight:600;color:#7d7e72;letter-spacing:.04em}
+  .nav a::after{content:"↗";position:static;margin-left:auto;height:auto;width:auto;background:none;transform:translateX(-8px);opacity:0;color:var(--lime);transition:.25s}
+  .nav a:hover,.nav a:active,.nav a[aria-current=page]{background:#1d1d19;color:var(--lime);transform:translateX(4px)}
+  .nav a:hover::after,.nav a[aria-current=page]::after{opacity:1;transform:none}
+  .nav a[aria-current=page]::before{color:var(--lime)}
+  .nav .hot{background:var(--lime);color:#111;margin-top:10px}.nav .hot::before{color:#111}.nav .hot::after{color:#111;opacity:1;transform:none}
+  .nav .hot:hover,.nav .hot:active{background:#fff;color:#111}
+  .nav.open>a,.nav.open>.nav-foot{animation:vnavin .55s both cubic-bezier(.2,.8,.2,1)}
+  .nav .drawer-close,.header .nav .drawer-close{position:absolute;top:16px;right:16px;z-index:3;width:44px;height:44px;border-radius:50%;background:var(--lime);color:#111;transition:transform .3s}
+  .nav .drawer-close:hover,.nav .drawer-close:active{transform:rotate(90deg);background:#fff}
+  .nav-foot{margin:auto 16px 0;padding-top:22px;display:grid;gap:12px}
+  .nav-foot .btn{width:100%;justify-content:center}
+  .nav-foot p{margin:0;font-size:13px;color:#9a9b8f;text-align:center;line-height:1.5}
+  .drawer-scrim.open{background:rgba(0,0,0,.62);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:fadein .3s both}
+}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@media (max-width:1024px){.nav.open>a:nth-of-type(1){animation-delay:0.11s}.nav.open>a:nth-of-type(2){animation-delay:0.16s}.nav.open>a:nth-of-type(3){animation-delay:0.21s}.nav.open>a:nth-of-type(4){animation-delay:0.26s}.nav.open>a:nth-of-type(5){animation-delay:0.31s}.nav.open>a:nth-of-type(6){animation-delay:0.36s}.nav.open>a:nth-of-type(7){animation-delay:0.41s}.nav.open>a:nth-of-type(8){animation-delay:0.46s}.nav.open>a:nth-of-type(9){animation-delay:0.51s}.nav.open>a:nth-of-type(10){animation-delay:0.56s}.nav.open>a:nth-of-type(11){animation-delay:0.61s}.nav.open>.nav-foot{animation-delay:.6s}}
+@media (prefers-reduced-motion:reduce){.nav::after,.nav.open>a,.nav.open>.nav-foot{animation:none!important}}
+@media (max-width:1024px){
+  .nav{padding-top:84px}
+  .nav>a{padding:11px 16px;font-size:19px}
+  .nav .nav-foot a{margin:0;padding:14px 22px;font-size:15px;font-weight:600;border-radius:999px;background:var(--lime);color:#111;justify-content:center;transform:none}
+  .nav .nav-foot a::before,.nav .nav-foot a::after{content:none}
+  .nav .nav-foot a:hover{background:#fff;color:#111}
+}
+@media (max-height:700px){.nav>a{padding:8px 16px;font-size:17px}}

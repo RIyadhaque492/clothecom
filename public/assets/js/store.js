@@ -52,6 +52,11 @@
 
   /* ---------- drawer, search ---------- */
   var nav = $('#nav'), scrim = $('.drawer-scrim');
+  if (nav && !$('.nav-foot', nav)) {
+    var foot = document.createElement('div'); foot.className = 'nav-foot';
+    foot.innerHTML = '<a class="btn btn-accent" href="shop.html">Shop new arrivals</a><p>Cash on delivery · Free delivery over ৳3,000</p>';
+    nav.appendChild(foot);
+  }
   function drawer(el, open) {
     if (!el) return;
     el.classList.toggle('open', open); scrim.classList.toggle('open', open);
