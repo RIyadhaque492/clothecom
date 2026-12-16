@@ -238,3 +238,46 @@ input[type=range]{accent-color:var(--accent)}
 @media (max-width:1024px){.cart-grid,.checkout-grid{grid-template-columns:minmax(0,1fr)}}
 .summary input{min-width:0}
 .summary,.box{margin-left:0;margin-right:0;width:100%;min-width:0}
+
+/* v4.1 — fix mobile side menu: backdrop-filter on the header made the fixed menu a child of the header box (only 94px tall) */
+.header{backdrop-filter:none;-webkit-backdrop-filter:none}
+.header::before{content:"";position:absolute;inset:0;z-index:-1;background:inherit;backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px)}
+.header{background:transparent;isolation:isolate}
+.header::after{content:"";position:absolute;inset:0;z-index:-2;background:rgba(255,255,255,.88)}
+:root[data-theme=dark] .header::after{background:rgba(11,19,40,.88)}
+@media (max-width:1024px){
+  .header{z-index:85}
+  .header::before{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .header::after{background:var(--surface)}
+  .nav{height:100dvh;bottom:auto;z-index:95}
+  .nav a{color:var(--navy)}
+  .nav .hot{color:var(--accent)}
+  .drawer-close{color:var(--navy)}
+}
+
+/* v4.2 — menu gap + floating motion */
+@media (max-width:1024px){.nav{margin:0!important;left:0!important}}
+@keyframes vfloat2{0%,100%{translate:0 0;rotate:0deg}50%{translate:0 -10px;rotate:1.2deg}}
+@keyframes vdrift{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(22px,-26px) scale(1.08)}}
+@keyframes vbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes vglow{0%,100%{box-shadow:0 10px 22px -10px rgba(220,74,30,.6)}50%{box-shadow:0 16px 30px -8px rgba(242,122,58,.75)}}
+.hero{position:relative;overflow:hidden}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;pointer-events:none;filter:blur(40px);z-index:0}
+.hero::before{width:320px;height:320px;left:-80px;top:10%;background:rgba(245,184,61,.22);animation:vdrift 11s ease-in-out infinite}
+.hero::after{width:380px;height:380px;right:-100px;bottom:-60px;background:rgba(242,122,58,.25);animation:vdrift 14s ease-in-out infinite reverse}
+.hero .slide-in{position:relative;z-index:1}
+.eyebrow{animation:vbob 4s ease-in-out infinite}
+.feat .ic-tile,.trust-row .ic-tile,.trust-row>*>:first-child,.feat>*>svg{animation:vbob 5s ease-in-out infinite}
+.trust-row>*:nth-child(2) :first-child{animation-delay:.6s}.trust-row>*:nth-child(3) :first-child{animation-delay:1.2s}.trust-row>*:nth-child(4) :first-child{animation-delay:1.8s}
+.tag-sale,.tag-new{animation:vbob 3.6s ease-in-out infinite}
+.hero .btn-accent,.promo .btn-accent{animation:vglow 3s ease-in-out infinite}
+.card .thumb img,.card .thumb svg,.col-tile svg,.col-tile img{transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.card:hover .thumb img,.card:hover .thumb svg{transform:translateY(-6px) scale(1.04) rotate(-1deg)}
+.col-tile:hover svg,.col-tile:hover img{transform:translateY(-8px) scale(1.05)}
+.cart-badge,.badge{animation:vbob 2.8s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.hero::before,.hero::after,.eyebrow,.tag-sale,.tag-new,.hero .btn-accent,.promo .btn-accent,.cart-badge,.badge,.trust-row *{animation:none!important}}
+.card-img img{transition:transform .5s cubic-bezier(.2,.7,.2,1);animation:vfloat2 7s ease-in-out infinite}
+.grid>.card:nth-child(2n) .card-img img{animation-delay:-2s}.grid>.card:nth-child(3n) .card-img img{animation-delay:-4s}
+.card:hover .card-img img{animation-play-state:paused;transform:translateY(-6px) scale(1.05)}
+.col-tile img{animation:vfloat2 8s ease-in-out infinite}.col-tile:nth-child(2n) img{animation-delay:-3s}
+@media (prefers-reduced-motion:reduce){.card-img img,.col-tile img{animation:none!important}}

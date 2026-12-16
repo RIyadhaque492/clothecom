@@ -72,3 +72,6 @@ Product names, order data and text you type in the admin are not translated. Ani
 
 ## Storefront design (v4)
 `public/assets/css/store-v4.css` layers the navy / coral / gold theme (gradient buttons, glass header, hero, product cards, mobile-first layouts, dark mode) over `store.css`.
+
+### Look & feel (v5)
+`store-v5.css` gives the storefront its black + lime "Elegance" style: black header and hero with four tilted floating shirt panels, scrolling lime strip, bento collection block, lime promo and an FAQ board. All pages share it; dark mode still works. On phones the side menu is now a full-height drawer.
