@@ -69,3 +69,6 @@ visibility and collection are live, but their text, photos and size chips are ed
 Every shop and admin page has a moon/sun button (dark mode) and a বাং/EN button (Bengali / English) in the top bar; the choice is remembered in the browser.
 Translations live in `public/assets/js/i18n-store.js` and `i18n-admin.js` as `"English text": "বাংলা"` lines - add a line to translate anything still in English.
 Product names, order data and text you type in the admin are not translated. Animations switch off automatically for visitors who set "reduce motion".
+
+## Storefront design (v4)
+`public/assets/css/store-v4.css` layers the navy / coral / gold theme (gradient buttons, glass header, hero, product cards, mobile-first layouts, dark mode) over `store.css`.
