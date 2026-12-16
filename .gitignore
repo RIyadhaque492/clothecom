@@ -4,3 +4,6 @@ data/*.db*
 node_modules
 .env
 data/*.db*
+node_modules
+.env
+data/*.db*
