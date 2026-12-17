@@ -63,6 +63,31 @@
     document.body.style.overflow = open ? 'hidden' : '';
   }
   $$('[data-drawer="nav"]').forEach(function (b) { b.addEventListener('click', function () { drawer(nav, !nav.classList.contains('open')); }); });
+  /* ---------- shop dropdown + swipe rows ---------- */
+  var group = $('.nav-group', nav);
+  if (group) {
+    var parent = $('.nav-parent', group);
+    var setOpen = function (o) { group.classList.toggle('open', o); parent.setAttribute('aria-expanded', o ? 'true' : 'false'); };
+    parent.addEventListener('click', function (e) { e.stopPropagation(); setOpen(!group.classList.contains('open')); });
+    document.addEventListener('click', function (e) { if (window.innerWidth > 1024 && !group.contains(e.target)) setOpen(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+    $$('[data-drawer="nav"]').forEach(function (b) { b.addEventListener('click', function () { if (window.innerWidth <= 1024) setOpen(true); }); });
+  }
+  $$('.h-scroll').forEach(function (g) {
+    if (g.parentNode.classList.contains('h-wrap')) return;
+    var w = document.createElement('div'); w.className = 'h-wrap'; g.parentNode.insertBefore(w, g); w.appendChild(g);
+    function mk(cls, label, d) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'h-btn ' + cls; b.setAttribute('aria-label', label);
+      b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
+      w.appendChild(b); return b;
+    }
+    var prev = mk('h-prev', 'Previous', 'M15 5l-7 7 7 7'), next = mk('h-next', 'Next', 'M9 5l7 7-7 7');
+    function upd() { prev.disabled = g.scrollLeft < 8; next.disabled = g.scrollLeft + g.clientWidth >= g.scrollWidth - 8; }
+    prev.addEventListener('click', function () { g.scrollBy({ left: -g.clientWidth * 0.85 }); });
+    next.addEventListener('click', function () { g.scrollBy({ left: g.clientWidth * 0.85 }); });
+    g.addEventListener('scroll', upd, { passive: true }); window.addEventListener('resize', upd); setTimeout(upd, 100); upd();
+  });
+
   var filters = $('#filters');
   $$('[data-drawer="filters"]').forEach(function (b) { b.addEventListener('click', function () { drawer(filters, !filters.classList.contains('open')); }); });
   if (scrim) scrim.addEventListener('click', function () { drawer(nav, false); drawer(filters, false); });

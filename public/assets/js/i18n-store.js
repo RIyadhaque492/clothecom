@@ -10,6 +10,7 @@ window.VUI_DICT = {
   'Search shirts — oxford, linen, check…': 'শার্ট খুঁজুন — অক্সফোর্ড, লিনেন, চেক…', 'Search shirts': 'শার্ট খুঁজুন',
   'Winter Edit 2026': 'উইন্টার এডিট ২০২৬', 'Men’s shirts, made right.': 'পুরুষদের শার্ট, নিখুঁতভাবে তৈরি।',
   'Textured oxford, washed denim and rich checks — layer-ready shirts with a fit that actually fits.': 'টেক্সচারড অক্সফোর্ড, ওয়াশড ডেনিম আর রিচ চেক — ঠিকঠাক ফিটের লেয়ারিং শার্ট।',
+  'Shirts': 'শার্ট',
   'Cash on delivery · Free delivery over ৳3,000': 'ক্যাশ অন ডেলিভারি · ৳৩,০০০-এর উপরে ফ্রি ডেলিভারি',
   'Shop new arrivals': 'নতুন শার্ট দেখুন', 'Oxford shirts': 'অক্সফোর্ড শার্ট',
   'Office-ready': 'অফিসের জন্য তৈরি', 'Crisp formals that stay crisp.': 'যে ফর্মাল সারাদিন পরিপাটি থাকে।',
