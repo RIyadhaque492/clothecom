@@ -75,3 +75,9 @@ Product names, order data and text you type in the admin are not translated. Ani
 
 ### Look & feel (v5)
 `store-v5.css` gives the storefront its black + lime "Elegance" style: black header and hero with four tilted floating shirt panels, scrolling lime strip, bento collection block, lime promo and an FAQ board. All pages share it; dark mode still works. On phones the side menu is now a full-height drawer.
+
+### Adding products (admin)
+- **Photos:** *Choose from gallery* picks a photo from your phone/computer; it is shrunk in the browser and stored in the database (served at `/media/…`), so it works on Vercel where there is no disk. You can still paste an image link instead.
+- **Stock by size:** every size has its own number. A size at 0 is greyed out for customers and cannot be ordered; orders and cancellations update only that size. *Products → Update stock* edits sizes without opening the product.
+- **Preview:** after saving you get a phone/computer preview of the product page. Drafts can be previewed by the signed-in admin only.
+- New products appear first in *New arrivals* on the home page, first in the shop (sort *Newest*) and in their collection.

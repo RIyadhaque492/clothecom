@@ -6,6 +6,7 @@ const path = require('node:path');
 const config = require('../config');
 const db = require('../db');
 const { isHttps } = require('./http');
+const stockSvc = require('../services/stock');
 
 const PLACEHOLDER = 'https://YOUR-USERNAME.github.io/YOUR-REPO/';
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,9 +18,10 @@ async function loadCache() {
   if (cache && cache.exp > Date.now()) return cache;
   const settings = Object.fromEntries((await db.all('SELECT key, value FROM settings')).map((r) => [r.key, r.value]));
   const redirects = new Map((await db.all('SELECT from_path, to_path, code FROM redirects')).map((r) => [r.from_path, r]));
-  const products = new Map((await db.all('SELECT id,name,collection,price,sale_price,image,url,stock,active,sizes FROM products')).map((p) => [p.url, p]));
+  const sizeStock = await stockSvc.allSizeStock(db);
+  const products = new Map((await db.all('SELECT id,name,collection,price,sale_price,image,url,stock,active,sizes,created_at FROM products ORDER BY COALESCE(created_at,0) DESC')).map((p) => [p.url, Object.assign(p, { sizeStock: sizeStock[p.id] || null })]));
   const collections = await db.all('SELECT slug,name FROM collections WHERE active = 1 ORDER BY sort,name');
-  cache = { exp: Date.now() + 10_000, settings, redirects, products, collections };
+  cache = { exp: Date.now() + 3_000, settings, redirects, products, collections };
   return cache;
 }
 const origin = (req) => (config.baseUrl ? config.baseUrl.replace(/\/+$/, '') : `${isHttps(req) ? 'https' : 'http'}://${req.headers.host}`);
@@ -45,8 +47,9 @@ async function publicSite() {
 async function publicCatalog() {
   const rows = await db.all('SELECT id,name,collection,price,sale_price,image,url,stock,active,sizes FROM products');
   const cols = await db.all('SELECT slug,name FROM collections WHERE active = 1 ORDER BY sort,name');
+  const ss = await stockSvc.allSizeStock(db);
   return {
-    products: rows.map((p) => ({ id: p.id, name: p.name, col: p.collection, price: p.price, sale: p.sale_price, img: p.image, url: p.url, stock: p.stock, active: !!p.active, sizes: (p.sizes || 'S M L XL XXL').split(' ') })),
+    products: rows.map((p) => ({ sizeStock: ss[p.id] || null, id: p.id, name: p.name, col: p.collection, price: p.price, sale: p.sale_price, img: p.image, url: p.url, stock: p.stock, active: !!p.active, sizes: (p.sizes || 'S M L XL XXL').split(' ') })),
     collections: cols
   };
 }
@@ -72,7 +75,7 @@ async function finish(h) {
   return decorateAnnounce(h, c.settings);
 }
 
-function productMain(p, settings) {
+function productMain(p, settings, sizeStock, draft) {
   const price = p.sale_price && p.sale_price < p.price;
   const off = price ? Math.round(((p.price - p.sale_price) / p.price) * 100) : 0;
   const sizes = (p.sizes || 'S M L XL XXL').split(' ').filter(Boolean);
@@ -82,7 +85,7 @@ function productMain(p, settings) {
   const thumbs = imgs.length > 1 ? imgs.map((u, i) => `<button class="thumb${i ? '' : ' on'}" type="button" data-src="${esc(u)}" aria-label="View image ${i + 1}"><img src="${esc(u)}" alt="" width="88" height="110"></button>`).join('') : '';
   const col = p.collection ? `<a href="collection-${esc(p.collection)}.html">${esc(p.collection_name || p.collection)}</a> / ` : '';
   const desc = esc(p.description || '').replace(/\n/g, '<br>');
-  return `
+  return `${draft ? '<div class="wrap"><p class="preview-note">Preview only — this product is a draft, so customers cannot see it yet.</p></div>' : ''}
 <nav class="crumbs wrap" aria-label="Breadcrumb"><a href="index.html">Home</a> / ${col}<span aria-current="page">${esc(p.name)}</span></nav>
 <div class="wrap" data-product="${esc(p.id)}">
   <div class="pdp">
@@ -96,7 +99,7 @@ function productMain(p, settings) {
       ${desc ? `<p>${desc}</p>` : ''}
       <form id="buyForm" novalidate>
         ${colors.length ? `<fieldset class="opt"><legend>Colour</legend><div class="chips">${colors.map((c, i) => `<label class="chip"><input type="radio" name="color" value="${esc(c)}"${i ? '' : ' checked'}><span>${esc(c)}</span></label>`).join('')}</div></fieldset>` : ''}
-        <fieldset class="opt"><legend>Size</legend><div class="chips">${sizes.map((s) => `<label class="chip"><input type="radio" name="size" value="${esc(s)}"><span>${esc(s)}</span></label>`).join('')}</div></fieldset>
+        <fieldset class="opt"><legend>Size</legend><div class="chips">${sizes.map((s) => { const gone = sizeStock && !(sizeStock[s] > 0); return `<label class="chip${gone ? ' out' : ''}"><input type="radio" name="size" value="${esc(s)}"${gone ? ' disabled' : ''}><span>${esc(s)}</span></label>`; }).join('')}</div></fieldset>
         <div class="opt"><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div class="qty"><button type="button" data-qty="-1" aria-label="Decrease quantity">−</button><input id="qty" type="number" value="1" min="1" max="20" aria-label="Quantity"><button type="button" data-qty="1" aria-label="Increase quantity">+</button></div>${out ? '<span class="muted">Currently sold out</span>' : p.stock <= 5 ? `<span class="muted">Only ${p.stock} left</span>` : ''}</div></div>
         <p id="buyMsg" role="alert" style="color:var(--err);font-weight:500;margin:14px 0 0" hidden></p>
         <div class="buy-row"><button class="btn btn-dark" type="submit" data-mode="add"${out ? ' disabled' : ''}>Add to bag</button><button class="btn btn-accent" type="submit" data-mode="buy"${out ? ' disabled' : ''}>Order now</button></div>
@@ -107,13 +110,14 @@ function productMain(p, settings) {
 </div>`;
 }
 
-async function renderProduct(req, id) {
+async function renderProduct(req, id, opts = {}) {
   const p = await db.one('SELECT p.*, c.name AS collection_name FROM products p LEFT JOIN collections c ON c.slug = p.collection WHERE p.id = $1', [id]);
-  if (!p || !p.active) return null;
+  if (!p || (!p.active && !opts.preview)) return null;
+  const sizeStock = (await stockSvc.allSizeStock(db))[p.id] || null;
   const s = (await loadCache()).settings;
   const fmt = s.seo_title_product || '{name} | {store}';
   const title = fmt.replace('{name}', p.name).replace('{store}', s.store_name || 'Velora');
-  return finish(shell(req, { title, description: (p.description || `${p.name} — ${tk(p.sale_price || p.price)}`).slice(0, 160), canonicalPath: '/product/' + p.id, main: productMain(p, s) }));
+  return finish(shell(req, { title, description: (p.description || `${p.name} — ${tk(p.sale_price || p.price)}`).slice(0, 160), canonicalPath: '/product/' + p.id, main: productMain(p, s, sizeStock, !p.active), noindex: !p.active }));
 }
 
 async function renderPage(req, slug) {
@@ -137,7 +141,7 @@ const tagsHtml = (p) => (p.sale_price && p.sale_price < p.price ? `<span class="
 
 function cardHtml(p, n) {
   const eff = p.sale_price && p.sale_price < p.price ? p.sale_price : p.price;
-  return `<article class="card" data-col="${esc(p.collection || '')}" data-price="${eff}" data-sizes="${esc(p.sizes || 'S M L XL XXL')}" data-sale="${eff < p.price ? 1 : 0}" data-name="${esc(p.name)}" data-i="${1000 + n}" data-rev="0">
+  return `<article class="card" data-col="${esc(p.collection || '')}" data-price="${eff}" data-sizes="${esc(p.sizes || 'S M L XL XXL')}" data-sale="${eff < p.price ? 1 : 0}" data-name="${esc(p.name)}" data-i="${n - 1000}" data-rev="0">
   <div class="card-img"><a href="${esc(p.url)}" tabindex="-1" aria-hidden="true"><img src="${esc(p.image)}" alt="${esc(p.name)}" width="400" height="500" loading="lazy"></a>${tagsHtml(p)}</div>
   <div class="card-body"><h3><a href="${esc(p.url)}">${esc(p.name)}</a></h3>${priceHtml(p)}</div>
 </article>`;
@@ -154,6 +158,11 @@ function decorateCards(h, c, file) {
       .replace(/<span class="tag tag-sale">[^<]*<\/span>/, '').replace(/<span class="tag tag-out">[^<]*<\/span>/, '')
       .replace(/loading="lazy"><\/a>/, () => `loading="lazy"></a>${tagsHtml(p)}`).replace(/<p class="price">[\s\S]*?<\/p>/, () => priceHtml(p));
   });
+  if (path.basename(file) === 'index.html' && path.dirname(file) === config.publicDir) {
+    const fresh = [...c.products.values()].filter((p) => p.active && p.url.startsWith('product/')).slice(0, 8);
+    const open = '<div class="grid h-scroll">', at = h.indexOf(open);
+    if (fresh.length && at > -1) h = h.slice(0, at + open.length) + fresh.map(cardHtml).join('') + h.slice(at + open.length);
+  }
   const base = path.basename(file), colMatch = /^collection-([a-z0-9-]+)\.html$/.exec(base);
   if (base === 'shop.html' || colMatch) {
     const extra = [...c.products.values()].filter((p) => p.active && p.url.startsWith('product/') && (base === 'shop.html' || p.collection === colMatch[1]));
@@ -262,7 +271,7 @@ async function productsJs() {
   const cat = db.catalog;
   const data = Object.assign({}, cat, {
     freeOver: Number(s.free_over) || 0, shipDhaka: Number(s.ship_dhaka) || 0, shipOut: Number(s.ship_other) || 0,
-    products: [...c.products.values()].filter((p) => p.active).map((p) => ({ id: p.id, name: p.name, col: p.collection, price: p.price, sale: p.sale_price || null, img: p.image, url: p.url }))
+    products: [...c.products.values()].filter((p) => p.active).map((p) => ({ id: p.id, name: p.name, col: p.collection, price: p.price, sale: p.sale_price || null, img: p.image, url: p.url, stock: p.stock, sizeStock: p.sizeStock || null }))
   });
   return '/* Product list, served live from the database. */\nwindow.VELORA = ' + JSON.stringify(data) + ';\n';
 }

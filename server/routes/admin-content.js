@@ -1,7 +1,9 @@
 'use strict';
 // Admin API for the catalogue and site content: products, customers, settings, collections, banners, pages, SEO, pixels, couriers.
 const db = require('../db');
-const { Router, bad, HttpError, readJson, sendJson } = require('../lib/http');
+const crypto = require('node:crypto');
+const { Router, bad, HttpError, readJson, readBody, sendJson } = require('../lib/http');
+const stockSvc = require('../services/stock');
 const { str, int } = require('../lib/validate');
 const auth = require('../lib/auth');
 
@@ -25,17 +27,40 @@ function readProduct(b, existing) {
   const price = int(b.price, { min: 1, max: 1000000, field: 'Price' });
   const sale = b.salePrice === '' || b.salePrice == null ? null : int(b.salePrice, { min: 1, max: 1000000, field: 'Sale price' });
   if (sale != null && sale >= price) throw bad('Sale price must be lower than the regular price.');
-  const stock = int(b.stock ?? 0, { min: 0, max: 100000, field: 'Stock' });
   const sizes = (Array.isArray(b.sizes) ? b.sizes : String(b.sizes || '').split(/[ ,]+/)).filter((x) => SIZES.includes(x));
   if (!sizes.length) throw bad('Choose at least one size.');
-  const image = link(b.image, 'Image', 500) || (existing && existing.image) || 'assets/img/favicon.svg';
+  // stock per size (the shop then tracks every size on its own); a plain total is still accepted
+  let sizeStock = null, stock;
+  if (b.sizeStock && typeof b.sizeStock === 'object') {
+    sizeStock = {};
+    for (const sz of SIZES.filter((x) => sizes.includes(x))) sizeStock[sz] = int(b.sizeStock[sz] ?? 0, { min: 0, max: 100000, field: 'Stock for size ' + sz });
+    stock = Object.values(sizeStock).reduce((a, n) => a + n, 0);
+  } else stock = int(b.stock ?? 0, { min: 0, max: 100000, field: 'Stock' });
+  const image = link(b.image, 'Image', 500) || (existing && existing.image) || 'assets/img/placeholder.svg';
   return {
-    name, price, sale, stock, image, sizes: SIZES.filter((x) => sizes.includes(x)).join(' '),
+    name, price, sale, stock, sizeStock, image, sizes: SIZES.filter((x) => sizes.includes(x)).join(' '),
     collection: opt(b.collection, 40, 'Collection') || null, description: opt(b.description, 4000, 'Description'),
     colors: opt(b.colors, 300, 'Colours'), sku: opt(b.sku, 40, 'SKU'), active: b.active === false || b.active === 0 ? 0 : 1,
     extra: String(b.extraImages || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 8).map((x) => link(x, 'Extra image')).join('\n')
   };
 }
+
+/* Photos picked from the phone / computer gallery. The browser shrinks them first; we check type + signature and keep them in the database. */
+r.post('/api/admin/upload', guard(async ({ req, res }) => {
+  if (!/^application\/json/i.test(String(req.headers['content-type'] || ''))) throw new HttpError(415, 'Content-Type must be application/json');
+  let b; try { b = JSON.parse(await readBody(req, 1_600_000)); } catch (e) { if (e instanceof HttpError) throw e; throw bad('Invalid upload'); }
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b && b.dataUrl || ''));
+  if (!m) throw bad('Please choose a JPG, PNG or WebP photo.');
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length < 100 || buf.length > 1_100_000) throw bad('That photo is too large. Please choose a smaller one.');
+  const okSig = (m[1] === 'image/jpeg' && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) ||
+    (m[1] === 'image/png' && buf.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) ||
+    (m[1] === 'image/webp' && buf.subarray(0, 4).toString() === 'RIFF' && buf.subarray(8, 12).toString() === 'WEBP');
+  if (!okSig) throw bad('That file is not a valid photo.');
+  const id = crypto.randomBytes(9).toString('hex');
+  await db.run('INSERT INTO images (id,mime,data,bytes,created_at) VALUES ($1,$2,$3,$4,$5)', [id, m[1], m[2], buf.length, db.now()]);
+  sendJson(res, 201, { ok: true, url: '/media/' + id + (m[1] === 'image/png' ? '.png' : m[1] === 'image/webp' ? '.webp' : '.jpg') });
+}));
 
 r.get('/api/admin/products', guard(async ({ res, query }) => {
   const q = (query.get('q') || '').trim().slice(0, 60), args = [], w = [];
@@ -43,39 +68,54 @@ r.get('/api/admin/products', guard(async ({ res, query }) => {
   const col = query.get('col'); if (col) { args.push(col); w.push(`collection = $${args.length}`); }
   const st = query.get('status'); if (st === 'active') w.push('active = 1'); else if (st === 'draft') w.push('active = 0'); else if (st === 'low') w.push('stock <= 10 AND active = 1');
   const rows = await db.all(`SELECT * FROM products ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY COALESCE(created_at,0) DESC, name`, args);
+  const ss = await stockSvc.allSizeStock(db);
+  for (const x of rows) x.sizeStock = ss[x.id] || null;
   sendJson(res, 200, { rows, collections: await db.all('SELECT slug,name FROM collections ORDER BY sort,name') });
 }));
 r.get('/api/admin/products/:id', guard(async ({ res, params }) => {
   const p = await db.one('SELECT * FROM products WHERE id = $1', [params.id]);
   if (!p) throw new HttpError(404, 'Product not found');
+  p.sizeStock = (await stockSvc.allSizeStock(db))[p.id] || null;
   sendJson(res, 200, { product: p, collections: await db.all('SELECT slug,name FROM collections ORDER BY sort,name') });
 }));
 r.post('/api/admin/products', guard(async ({ req, res }) => {
   const b = await readJson(req), p = readProduct(b);
   let id = slugify(b.id || p.name) || 'product';
   if (await db.one('SELECT 1 AS x FROM products WHERE id = $1', [id])) id += '-' + Math.random().toString(36).slice(2, 6);
-  await db.run(`INSERT INTO products (id,name,collection,price,sale_price,image,url,stock,active,description,sizes,colors,extra_images,sku,created_at)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-    [id, p.name, p.collection, p.price, p.sale, p.image, 'product/' + id, p.stock, p.active, p.description, p.sizes, p.colors, p.extra, p.sku, db.now()]);
+  await db.tx(async (t) => {
+    await t.run(`INSERT INTO products (id,name,collection,price,sale_price,image,url,stock,active,description,sizes,colors,extra_images,sku,created_at)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+      [id, p.name, p.collection, p.price, p.sale, p.image, 'product/' + id, p.stock, p.active, p.description, p.sizes, p.colors, p.extra, p.sku, db.now()]);
+    if (p.sizeStock) await stockSvc.setSizes(t, id, p.sizeStock);
+  });
   sendJson(res, 201, { ok: true, id });
 }));
 r.put('/api/admin/products/:id', guard(async ({ req, res, params }) => {
   const old = await db.one('SELECT * FROM products WHERE id = $1', [params.id]);
   if (!old) throw new HttpError(404, 'Product not found');
   const p = readProduct(await readJson(req), old);
-  await db.run(`UPDATE products SET name=$1,collection=$2,price=$3,sale_price=$4,image=$5,stock=$6,active=$7,description=$8,sizes=$9,colors=$10,extra_images=$11,sku=$12 WHERE id=$13`,
-    [p.name, p.collection, p.price, p.sale, p.image, p.stock, p.active, p.description, p.sizes, p.colors, p.extra, p.sku, params.id]);
+  await db.tx(async (t) => {
+    await t.run(`UPDATE products SET name=$1,collection=$2,price=$3,sale_price=$4,image=$5,stock=$6,active=$7,description=$8,sizes=$9,colors=$10,extra_images=$11,sku=$12 WHERE id=$13`,
+      [p.name, p.collection, p.price, p.sale, p.image, p.stock, p.active, p.description, p.sizes, p.colors, p.extra, p.sku, params.id]);
+    if (p.sizeStock) await stockSvc.setSizes(t, params.id, p.sizeStock);
+  });
   sendJson(res, 200, { ok: true });
 }));
 r.patch('/api/admin/products/:id', guard(async ({ req, res, params }) => {
   const b = await readJson(req);
   if (b.active !== undefined) await db.run('UPDATE products SET active = $1 WHERE id = $2', [b.active ? 1 : 0, params.id]);
-  if (b.stock !== undefined) await db.run('UPDATE products SET stock = $1 WHERE id = $2', [int(b.stock, { min: 0, max: 100000, field: 'Stock' }), params.id]);
+  if (b.sizeStock && typeof b.sizeStock === 'object') {
+    const p = await db.one('SELECT sizes FROM products WHERE id = $1', [params.id]);
+    if (!p) throw new HttpError(404, 'Product not found');
+    const map = {};
+    for (const sz of SIZES.filter((x) => String(p.sizes || '').split(' ').includes(x))) map[sz] = int(b.sizeStock[sz] ?? 0, { min: 0, max: 100000, field: 'Stock for size ' + sz });
+    await db.tx((t) => stockSvc.setSizes(t, params.id, map));
+  } else if (b.stock !== undefined) await db.run('UPDATE products SET stock = $1 WHERE id = $2', [int(b.stock, { min: 0, max: 100000, field: 'Stock' }), params.id]);
   sendJson(res, 200, { ok: true });
 }));
 r.delete('/api/admin/products/:id', guard(async ({ res, params }) => {
   if (await db.one('SELECT 1 AS x FROM order_items WHERE product_id = $1', [params.id])) throw bad('This shirt is in past orders, so it cannot be deleted. Set it to Draft to hide it instead.');
-  await db.tx(async (t) => { await t.run('DELETE FROM cart_items WHERE product_id = $1', [params.id]); await t.run('DELETE FROM products WHERE id = $1', [params.id]); });
+  await db.tx(async (t) => { await t.run('DELETE FROM cart_items WHERE product_id = $1', [params.id]); await t.run('DELETE FROM product_sizes WHERE product_id = $1', [params.id]); await t.run('DELETE FROM products WHERE id = $1', [params.id]); });
   sendJson(res, 200, { ok: true });
 }));
 

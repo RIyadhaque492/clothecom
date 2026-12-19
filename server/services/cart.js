@@ -4,6 +4,7 @@ const db = require('../db');
 const { bad, HttpError, parseCookies, cookieHeader, addCookie } = require('../lib/http');
 const { str, int, randomToken } = require('../lib/validate');
 
+const stock = require('./stock');
 const SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
 const MAX_QTY = 20;
 const CART_COOKIE = 'vcart';
@@ -52,15 +53,18 @@ function applyCoupon(coupon, subtotal, shipping) {
   return { discount: Math.max(0, Math.min(d, subtotal)), shipping };
 }
 
-const loadItems = (t, cid) => (cid ? t.all(`SELECT ci.id, ci.product_id, ci.size, ci.color, ci.qty, p.name, p.image, p.url, p.price, p.sale_price, p.stock, p.active
+const loadItems = (t, cid) => (cid ? t.all(`SELECT ci.id, ci.product_id, ci.size, ci.color, ci.qty, p.name, p.image, p.url, p.price, p.sale_price, p.stock, p.active,
+    (SELECT COUNT(*) FROM product_sizes x WHERE x.product_id = p.id) AS n_sizes,
+    (SELECT ps.stock FROM product_sizes ps WHERE ps.product_id = ci.product_id AND ps.size = ci.size) AS size_stock
     FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = $1 ORDER BY ci.id`, [cid]) : []);
 
 /** The one place totals are computed. Used for display AND for placing the order. */
 async function quote(t, cid, district) {
   const rows = (await loadItems(t, cid)).filter((r) => r.active);
+  const avail = (r) => (Number(r.n_sizes) > 0 ? Number(r.size_stock || 0) : r.stock);
   const items = rows.map((r) => ({
     id: r.id, productId: r.product_id, name: r.name, image: r.image, url: r.url, size: r.size, color: r.color, qty: r.qty,
-    unitPrice: unitPrice(r), listPrice: r.price, lineTotal: unitPrice(r) * r.qty, stock: r.stock, inStock: r.stock >= r.qty
+    unitPrice: unitPrice(r), listPrice: r.price, lineTotal: unitPrice(r) * r.qty, stock: avail(r), inStock: avail(r) >= r.qty
   }));
   const subtotal = items.reduce((a, i) => a + i.lineTotal, 0);
   const cart = cid ? await t.one('SELECT coupon_code FROM carts WHERE id = $1', [cid]) : null;
@@ -93,7 +97,8 @@ async function addItem(cid, { productId, size, color, qty }) {
   if (!p) throw new HttpError(404, 'That shirt is no longer available.');
   const existing = await db.one('SELECT id, qty FROM cart_items WHERE cart_id = $1 AND product_id = $2 AND size = $3 AND color = $4', [cid, productId, size, color]);
   const nextQty = Math.min(MAX_QTY, (existing ? existing.qty : 0) + qty);
-  if (nextQty > p.stock) throw bad(p.stock > 0 ? `Only ${p.stock} left in stock.` : 'Sorry, this shirt is sold out.');
+  const left = await stock.available(db, productId, size, p.stock);
+  if (nextQty > left) throw bad(left > 0 ? `Only ${left} left in size ${size}.` : `Sorry, size ${size} is sold out.`);
   // upsert: two quick taps on "Add to bag" can't create duplicate lines
   await db.run(`INSERT INTO cart_items (cart_id,product_id,size,color,qty) VALUES ($1,$2,$3,$4,$5)
     ON CONFLICT (cart_id,product_id,size,color) DO UPDATE SET qty = excluded.qty`, [cid, productId, size, color, nextQty]);
@@ -102,9 +107,10 @@ async function addItem(cid, { productId, size, color, qty }) {
 
 async function setQty(cid, itemId, qty) {
   qty = int(qty, { min: 1, max: MAX_QTY, field: 'Quantity' });
-  const row = await db.one('SELECT ci.id, p.stock FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.id = $1 AND ci.cart_id = $2', [itemId, cid]);
+  const row = await db.one('SELECT ci.id, ci.product_id, ci.size, p.stock FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.id = $1 AND ci.cart_id = $2', [itemId, cid]);
   if (!row) throw new HttpError(404, 'Item not in your bag');
-  if (qty > row.stock) throw bad(`Only ${row.stock} left in stock.`);
+  const left = await stock.available(db, row.product_id, row.size, row.stock);
+  if (qty > left) throw bad(`Only ${left} left in stock.`);
   await db.run('UPDATE cart_items SET qty = $1 WHERE id = $2', [qty, itemId]);
   await touch(cid);
 }

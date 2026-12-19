@@ -188,7 +188,21 @@
   var main = $('[data-product]');
   if (main) {
     var p = byId[main.dataset.product];
+    if (!p) { p = { id: main.dataset.product, name: document.title, price: 0 }; } // admin preview of a draft: not in the public list yet
     vt('ViewContent', { value: p.sale || p.price, currency: 'BDT', ids: [p.id], name: p.name, items: [{ id: p.id, name: p.name, price: p.sale || p.price, qty: 1 }] });
+    var sizeNote = document.createElement('p'); sizeNote.className = 'size-note'; sizeNote.hidden = true;
+    var sizeFs = $('input[name=size]') && $('input[name=size]').closest('fieldset');
+    if (sizeFs) sizeFs.appendChild(sizeNote);
+    if (p && p.sizeStock) {
+      $$('input[name=size]').forEach(function (i) {
+        var left = p.sizeStock[i.value] || 0;
+        if (left <= 0) { i.disabled = true; i.checked = false; i.closest('label').classList.add('out'); i.closest('label').title = 'Sold out'; }
+        i.addEventListener('change', function () {
+          var n = p.sizeStock[i.value] || 0;
+          sizeNote.hidden = n > 5 || n <= 0; sizeNote.textContent = 'Only ' + n + ' left in size ' + i.value + '.';
+        });
+      });
+    }
     var mainImg = $('#mainImg');
     $$('.thumb').forEach(function (t) {
       t.addEventListener('click', function () { mainImg.src = t.dataset.src; $$('.thumb').forEach(function (x) { x.classList.remove('on'); }); t.classList.add('on'); });

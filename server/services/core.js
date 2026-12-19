@@ -1,6 +1,7 @@
 'use strict';
 // `t` is either the shared db handle or a transaction handle - both expose q/one/all/run.
 const db = require('../db');
+const stock = require('./stock');
 const { HttpError } = require('../lib/http');
 
 const STAGES = ['Placed', 'Confirmed', 'Packed', 'Shipped', 'Delivered']; // storefront progress bar
@@ -32,8 +33,8 @@ async function recalcPaymentStatus(t, orderId) {
 }
 
 async function restoreStock(t, orderId) {
-  const items = await t.all('SELECT product_id, qty FROM order_items WHERE order_id = $1', [orderId]);
-  for (const i of items) await t.run('UPDATE products SET stock = stock + $1 WHERE id = $2', [i.qty, i.product_id]);
+  const items = await t.all('SELECT product_id, size, qty FROM order_items WHERE order_id = $1', [orderId]);
+  for (const i of items) await stock.give(t, i.product_id, i.size, i.qty);
 }
 
 const orderItems = (t, orderId) =>
