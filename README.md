@@ -81,3 +81,6 @@ Product names, order data and text you type in the admin are not translated. Ani
 - **Stock by size:** every size has its own number. A size at 0 is greyed out for customers and cannot be ordered; orders and cancellations update only that size. *Products → Update stock* edits sizes without opening the product.
 - **Preview:** after saving you get a phone/computer preview of the product page. Drafts can be previewed by the signed-in admin only.
 - New products appear first in *New arrivals* on the home page, first in the shop (sort *Newest*) and in their collection.
+
+### Vercel note
+`vercel.json` sends **every** request (including `/shop.html`, `/index.html`, images…) to the Node server. Without this, Vercel would serve the files in `public/` straight from its CDN and the shop pages would never show products added in the admin, prices, banners or stock from the database. After deploying, `https://YOUR-SITE/api/site` should return JSON, and a new product shows first on `/shop.html`.

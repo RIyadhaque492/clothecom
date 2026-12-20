@@ -1,5 +1,9 @@
 {
   "version": 2,
-  "functions": { "api/index.js": { "includeFiles": "{public/**,server/**}", "maxDuration": 30 } },
-  "rewrites": [{ "source": "/(.*)", "destination": "/api/index.js" }]
+  "builds": [
+    { "src": "api/index.js", "use": "@vercel/node", "config": { "includeFiles": ["public/**", "server/**"], "maxDuration": 30 } }
+  ],
+  "routes": [
+    { "src": "/(.*)", "dest": "/api/index.js" }
+  ]
 }
