@@ -237,6 +237,7 @@ function decorateHero(h, c) {
     if (b.on === false && n !== '1') return '';
     if (b.eyebrow) blk = blk.replace(/(<small class="bn-eyebrow">)[^<]*/, (m, a) => a + esc(b.eyebrow));
     if (b.headline) blk = blk.replace(/(<h2>)[^<]*/, (m, a) => a + esc(b.headline));
+    if (b.image && /^(\/media\/[0-9a-f]{18}\.(jpg|png|webp)|assets\/img\/[a-z0-9_./-]+)$/i.test(b.image)) blk = blk.replace(/(<img src=")[^"]*"/, (m, a) => a + esc(b.image) + '"');
     if (b.link && /^(https?:\/\/|\/|[a-z0-9_./?=&#-]+$)/i.test(b.link) && !/^\s*(javascript|data):/i.test(b.link)) blk = blk.replace(/^<a class="bn bn-(\d)" href="[^"]*"/, (m, d) => `<a class="bn bn-${d}" href="${esc(b.link)}"`);
     return blk;
   });

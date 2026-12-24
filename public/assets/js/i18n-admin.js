@@ -1,5 +1,7 @@
 /* বাংলা অনুবাদ — admin panel. Add or fix a line: "English text": "বাংলা". Texts not listed stay in English. */
 window.VUI_DICT = {
+  'The picture tiles at the top of your home page, and the thin message bar at the very top. Use tall photos (4 wide : 5 high) — a phone shows two tiles side by side.': 'হোম পেজের উপরের ছবির টাইল এবং একদম উপরের ছোট বার। লম্বা ছবি (৪:৫) ব্যবহার করুন — ফোনে পাশাপাশি দুটি টাইল দেখায়।',
+  'Banner': 'ব্যানার', 'Show this banner': 'এই ব্যানার দেখান', 'The first banner is always shown.': 'প্রথম ব্যানার সবসময় দেখানো হয়।', 'Banner photo': 'ব্যানারের ছবি', 'Use default picture': 'ডিফল্ট ছবি ব্যবহার করুন', 'Photo added — press Save to publish': 'ছবি যোগ হয়েছে — প্রকাশ করতে Save চাপুন',
   'Admin': 'অ্যাডমিন', 'Overview': 'ওভারভিউ', 'Dashboard': 'ড্যাশবোর্ড', 'Sales': 'বিক্রি', 'Orders': 'অর্ডার', 'Order tracking': 'অর্ডার ট্র্যাকিং', 'Payments': 'পেমেন্ট', 'Couriers': 'কুরিয়ার', 'Catalog': 'ক্যাটালগ', 'Products': 'পণ্য', 'Collections': 'কালেকশন', 'Coupons': 'কুপন',
   'People': 'মানুষ', 'Customers': 'গ্রাহক', 'Marketing & SEO': 'মার্কেটিং ও এসইও', 'SEO': 'এসইও', 'Pixels & tracking': 'পিক্সেল ও ট্র্যাকিং', 'Banners': 'ব্যানার', 'Pages': 'পেজ', 'System': 'সিস্টেম', 'Settings': 'সেটিংস', 'View store': 'স্টোর দেখুন', 'Log out': 'লগ আউট', 'Search': 'খুঁজুন', 'Store owner': 'স্টোরের মালিক',
   'Loading…': 'লোড হচ্ছে…', 'Admin menu': 'অ্যাডমিন মেনু', 'Open menu': 'মেনু খুলুন', 'Search orders, products, customers…': 'অর্ডার, পণ্য, গ্রাহক খুঁজুন…', 'Notifications': 'নোটিফিকেশন',

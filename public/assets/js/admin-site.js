@@ -313,16 +313,28 @@
   function bannersPage() {
     api('/settings/banners').then(function (s) {
       var list = []; try { list = JSON.parse(s.banners_json || '[]'); } catch (e) { list = []; }
-      var dflt = [{ eyebrow: 'Winter Edit 2026', headline: 'Men’s shirts, made right.', sub: 'Textured oxford, washed denim and rich checks.', link: 'shop.html?sort=new' }, { eyebrow: 'Office-ready', headline: 'Crisp formals that stay crisp.', sub: 'Easy-care cotton in navy, sky and black.', link: 'collection-formal.html' }, { eyebrow: 'Summer linen', headline: 'Stay cool. Look sharp.', sub: 'Breathable linen blends and resort prints.', link: 'collection-linen.html' }];
-      var html = head('Banners', 'The big slides on your home page, and the thin message bar at the very top.') + '<div class="cols">';
-      for (var i = 0; i < 3; i++) {
+      var dflt = [{ eyebrow: 'Winter Edit 2026', headline: 'Designed for what comes next', link: 'shop.html?sort=new' }, { eyebrow: 'Office-ready', headline: 'Crisp formals that stay crisp', link: 'collection-formal.html' }, { eyebrow: 'Summer linen', headline: 'Stay cool. Look sharp.', link: 'collection-linen.html' }, { eyebrow: 'Offers', headline: 'Up to 17% off on selected shirts', link: 'shop.html?sale=1' }];
+      var html = head('Banners', 'The picture tiles at the top of your home page, and the thin message bar at the very top. Use tall photos (4 wide : 5 high) — a phone shows two tiles side by side.') + '<div class="cols">';
+      for (var i = 0; i < 4; i++) {
         var b = list[i] || dflt[i];
-        html += '<section class="card"><h2>Slide ' + (i + 1) + '</h2>' + (i ? check('bo' + i, 'Show this slide', b.on !== false) : '<p class="muted">The first slide is always shown.</p>') + field('be' + i, 'Small label', b.eyebrow) + field('bh' + i, 'Headline', b.headline) + field('bs' + i, 'Text', b.sub, { textarea: 1, rows: 2 }) + field('bl' + i, 'Button link', b.link, { ph: 'collection-formal.html' }) + '</section>';
+        html += '<section class="card"><h2>Banner ' + (i + 1) + '</h2>' + (i ? check('bo' + i, 'Show this banner', b.on !== false) : '<p class="muted">The first banner is always shown.</p>') +
+          '<div class="field"><label>Banner photo</label><div class="bn-up"><img id="bp' + i + '" alt="" ' + (b.image ? 'src="' + esc(b.image) + '"' : 'hidden') + '><div><button class="btn" type="button" id="bu' + i + '">Choose from gallery</button> <button class="btn ghost" type="button" id="bc' + i + '"' + (b.image ? '' : ' hidden') + '>Use default picture</button></div><input type="file" id="bf' + i + '" accept="image/*" hidden><input type="hidden" id="bi' + i + '" value="' + esc(b.image || '') + '"></div></div>' +
+          field('be' + i, 'Small label', b.eyebrow) + field('bh' + i, 'Headline', b.headline) + field('bl' + i, 'Button link', b.link, { ph: 'collection-formal.html' }) + '</section>';
       }
       html += '</div><section class="card"><h2>Announcement bar</h2>' + check('ab_on', 'Show the bar', s.announce_on !== '0') + field('ab_t', 'Message', s.announce_text, { max: 200, ph: 'Leave empty to keep the default message' }) + field('ab_l', 'Link (optional)', s.announce_link, { ph: 'shop.html?sale=1' }) + saveBtn('save') + '</section>';
       app.innerHTML = html;
+      [0, 1, 2, 3].forEach(function (i) {
+        var file = $('#bf' + i), prev = $('#bp' + i), val = $('#bi' + i), clr = $('#bc' + i), btn = $('#bu' + i);
+        btn.onclick = function () { file.click(); };
+        clr.onclick = function () { val.value = ''; prev.hidden = true; clr.hidden = true; };
+        file.onchange = function (e) {
+          var f = e.target.files && e.target.files[0]; if (!f) return;
+          btn.disabled = true; btn.textContent = 'Uploading…';
+          uploadPhoto(f).then(function (u) { val.value = u; prev.src = u; prev.hidden = false; clr.hidden = false; toast('Photo added — press Save to publish'); }, fail).then(function () { btn.disabled = false; btn.textContent = 'Choose from gallery'; e.target.value = ''; });
+        };
+      });
       $('#save').onclick = function () {
-        var out = [0, 1, 2].map(function (i) { return { on: i ? v('bo' + i) : true, eyebrow: v('be' + i), headline: v('bh' + i), sub: v('bs' + i), link: v('bl' + i) }; });
+        var out = [0, 1, 2, 3].map(function (i) { return { on: i ? v('bo' + i) : true, eyebrow: v('be' + i), headline: v('bh' + i), link: v('bl' + i), image: $('#bi' + i).value }; });
         busy($('#save'), api('/settings/banners', 'PUT', { banners_json: JSON.stringify(out), announce_on: v('ab_on'), announce_text: v('ab_t'), announce_link: v('ab_l') }), 'Banners saved — refresh your home page').catch(function () {});
       };
     }, fail);
