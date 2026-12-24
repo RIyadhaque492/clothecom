@@ -423,4 +423,20 @@
     if (more) more.addEventListener('click', function () { shown += STEP; paint(); });
     paint();
   }
+
+  /* ---------- phone quick bar (Category · Contact · Home · Cart · Track) ---------- */
+  if (!document.querySelector('.sticky-buy') && !/checkout\.html$/.test(location.pathname)) {
+    var ico = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
+    var bar = document.createElement('nav');
+    bar.className = 'btm'; bar.setAttribute('aria-label', 'Quick links');
+    bar.innerHTML =
+      '<button type="button" data-drawer="nav">' + ico('<line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>') + '<span>Category</span></button>' +
+      '<a href="contact.html">' + ico('<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>') + '<span>Contact</span></a>' +
+      '<a class="btm-home" href="index.html"><i>' + ico('<path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>') + '</i><span>Home</span></a>' +
+      '<a href="cart.html">' + ico('<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>') + '<span>Cart</span><span class="badge-count" data-cart-count data-n="0">0</span></a>' +
+      '<a href="track-order.html">' + ico('<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>') + '<span>Track</span></a>';
+    document.body.appendChild(bar); document.body.classList.add('has-btm');
+    $$('[data-drawer="nav"]', bar).forEach(function (b) { b.addEventListener('click', function () { drawer(nav, !nav.classList.contains('open')); }); });
+    $$('[data-cart-count]', bar).forEach(function (b) { b.textContent = cartState.count; b.setAttribute('data-n', cartState.count); });
+  }
 })();
