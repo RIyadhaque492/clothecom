@@ -135,12 +135,12 @@
   }
 
   /** Shrink a gallery photo in the browser (max 1400px, JPEG) so it uploads fast and stays small in the database. */
-  function shrink(file) {
+  function shrink(file, maxSide) {
     return new Promise(function (resolve, reject) {
       if (!/^image\/(jpeg|png|webp|gif|heic|heif|avif|bmp)$/i.test(file.type) && !/\.(jpe?g|png|webp|gif|heic|heif|avif|bmp)$/i.test(file.name)) return reject(new Error('Please choose a photo (JPG, PNG or WebP).'));
       var url = URL.createObjectURL(file), img = new Image();
       img.onload = function () {
-        var max = 1400, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+        var max = maxSide || 1400, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
         var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
         var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
         URL.revokeObjectURL(url);
@@ -153,7 +153,7 @@
       img.src = url;
     });
   }
-  function uploadPhoto(file) { return shrink(file).then(function (d) { return api('/upload', 'POST', { dataUrl: d }); }).then(function (r) { return r.url; }); }
+  function uploadPhoto(file, maxSide) { return shrink(file, maxSide).then(function (d) { return api('/upload', 'POST', { dataUrl: d }); }).then(function (r) { return r.url; }); }
 
   function productForm() {
     var id = qs.get('id');
@@ -314,11 +314,12 @@
     api('/settings/banners').then(function (s) {
       var list = []; try { list = JSON.parse(s.banners_json || '[]'); } catch (e) { list = []; }
       var dflt = [{ eyebrow: 'Winter Edit 2026', headline: 'Designed for what comes next', link: 'shop.html?sort=new' }, { eyebrow: 'Office-ready', headline: 'Crisp formals that stay crisp', link: 'collection-formal.html' }, { eyebrow: 'Summer linen', headline: 'Stay cool. Look sharp.', link: 'collection-linen.html' }, { eyebrow: 'Offers', headline: 'Up to 17% off on selected shirts', link: 'shop.html?sale=1' }];
-      var html = head('Banners', 'The picture tiles at the top of your home page, and the thin message bar at the very top. Use tall photos (4 wide : 5 high) — a phone shows two tiles side by side.') + '<div class="cols">';
+      var html = head('Banners', 'The picture tiles at the top of your home page, and the thin message bar at the very top. Phones show tall photos (4 wide : 5 high) two at a time; computers show one big banner at a time, so add a wide photo too.') + '<div class="cols">';
       for (var i = 0; i < 4; i++) {
         var b = list[i] || dflt[i];
         html += '<section class="card"><h2>Banner ' + (i + 1) + '</h2>' + (i ? check('bo' + i, 'Show this banner', b.on !== false) : '<p class="muted">The first banner is always shown.</p>') +
           '<div class="field"><label>Banner photo</label><div class="bn-up"><img id="bp' + i + '" alt="" ' + (b.image ? 'src="' + esc(b.image) + '"' : 'hidden') + '><div><button class="btn" type="button" id="bu' + i + '">Choose from gallery</button> <button class="btn ghost" type="button" id="bc' + i + '"' + (b.image ? '' : ' hidden') + '>Use default picture</button></div><input type="file" id="bf' + i + '" accept="image/*" hidden><input type="hidden" id="bi' + i + '" value="' + esc(b.image || '') + '"></div></div>' +
+          '<div class="field"><label>Wide photo for computers <span class="muted">(optional, about 16 : 7)</span></label><div class="bn-up wide"><img id="wp' + i + '" alt="" ' + (b.imageWide ? 'src="' + esc(b.imageWide) + '"' : 'hidden') + '><div><button class="btn" type="button" id="wu' + i + '">Choose wide photo</button> <button class="btn ghost" type="button" id="wc' + i + '"' + (b.imageWide ? '' : ' hidden') + '>Remove</button></div><input type="file" id="wf' + i + '" accept="image/*" hidden><input type="hidden" id="wi' + i + '" value="' + esc(b.imageWide || '') + '"></div></div>' +
           field('be' + i, 'Small label', b.eyebrow) + field('bh' + i, 'Headline', b.headline) + field('bl' + i, 'Button link', b.link, { ph: 'collection-formal.html' }) + '</section>';
       }
       html += '</div><section class="card"><h2>Announcement bar</h2>' + check('ab_on', 'Show the bar', s.announce_on !== '0') + field('ab_t', 'Message', s.announce_text, { max: 200, ph: 'Leave empty to keep the default message' }) + field('ab_l', 'Link (optional)', s.announce_link, { ph: 'shop.html?sale=1' }) + saveBtn('save') + '</section>';
@@ -333,8 +334,18 @@
           uploadPhoto(f).then(function (u) { val.value = u; prev.src = u; prev.hidden = false; clr.hidden = false; toast('Photo added — press Save to publish'); }, fail).then(function () { btn.disabled = false; btn.textContent = 'Choose from gallery'; e.target.value = ''; });
         };
       });
+      [0, 1, 2, 3].forEach(function (i) {
+        var file = $('#wf' + i), prev = $('#wp' + i), val = $('#wi' + i), clr = $('#wc' + i), btn = $('#wu' + i);
+        btn.onclick = function () { file.click(); };
+        clr.onclick = function () { val.value = ''; prev.hidden = true; clr.hidden = true; };
+        file.onchange = function (e) {
+          var f = e.target.files && e.target.files[0]; if (!f) return;
+          btn.disabled = true; btn.textContent = 'Uploading…';
+          uploadPhoto(f, 2000).then(function (u) { val.value = u; prev.src = u; prev.hidden = false; clr.hidden = false; toast('Photo added — press Save to publish'); }, fail).then(function () { btn.disabled = false; btn.textContent = 'Choose wide photo'; e.target.value = ''; });
+        };
+      });
       $('#save').onclick = function () {
-        var out = [0, 1, 2, 3].map(function (i) { return { on: i ? v('bo' + i) : true, eyebrow: v('be' + i), headline: v('bh' + i), link: v('bl' + i), image: $('#bi' + i).value }; });
+        var out = [0, 1, 2, 3].map(function (i) { return { on: i ? v('bo' + i) : true, eyebrow: v('be' + i), headline: v('bh' + i), link: v('bl' + i), image: $('#bi' + i).value, imageWide: $('#wi' + i).value }; });
         busy($('#save'), api('/settings/banners', 'PUT', { banners_json: JSON.stringify(out), announce_on: v('ab_on'), announce_text: v('ab_t'), announce_link: v('ab_l') }), 'Banners saved — refresh your home page').catch(function () {});
       };
     }, fail);

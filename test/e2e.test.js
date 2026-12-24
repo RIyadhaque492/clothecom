@@ -346,10 +346,11 @@ test('admin products: gallery upload, stock per size, draft preview, home + shop
   const home = await (await fetch(base + '/')).text();
   assert.ok(home.indexOf('Gallery Test Shirt') > -1 && home.indexOf('Gallery Test Shirt') < home.indexOf('Classic White Oxford Shirt'), 'on the home page, before the old shirts');
   // --- banner photo from the gallery, banner 3 hidden
-  const bs = await a.call('PUT', '/api/admin/settings/banners', { banners_json: JSON.stringify([{ on: true, eyebrow: 'Eid Edit', headline: 'Fresh for Eid', link: 'shop.html?sort=new', image: up.json.url }, {}, { on: false }, { image: 'javascript:alert(1)' }]), announce_on: '1', announce_text: '', announce_link: '' });
+  const bs = await a.call('PUT', '/api/admin/settings/banners', { banners_json: JSON.stringify([{ on: true, eyebrow: 'Eid Edit', headline: 'Fresh for Eid', link: 'shop.html?sort=new', image: up.json.url, imageWide: up.json.url }, {}, { on: false }, { image: 'javascript:alert(1)' }]), announce_on: '1', announce_text: '', announce_link: '' });
   assert.equal(bs.status, 200, bs.text);
   const home2 = await (await fetch(base + '/')).text();
   assert.ok(home2.includes('<img src="' + up.json.url + '"') && home2.includes('Fresh for Eid') && home2.includes('Eid Edit'), 'banner photo and text applied');
+  assert.ok(home2.includes('class="bn bn-1 has-wide" href="shop.html?sort=new"') && home2.includes('<img class="bn-d" src="' + up.json.url + '"'), 'wide banner photo and link applied');
   assert.ok(!home2.includes('class="bn bn-3"') && !home2.includes('javascript:alert'), 'hidden banner removed, unsafe image ignored');
   const gridAt = home.indexOf('id="homeGrid"');
   assert.ok(gridAt > -1 && home.indexOf('Gallery Test Shirt', gridAt) > gridAt, 'new shirt is also in the all-shirts grid');

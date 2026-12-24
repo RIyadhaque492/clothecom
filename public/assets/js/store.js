@@ -439,4 +439,34 @@
     $$('[data-drawer="nav"]', bar).forEach(function (b) { b.addEventListener('click', function () { drawer(nav, !nav.classList.contains('open')); }); });
     $$('[data-cart-count]', bar).forEach(function (b) { b.textContent = cartState.count; b.setAttribute('data-n', cartState.count); });
   }
+
+  /* ---------- desktop bits: dismissible top bar, floating bag, banner carousel ---------- */
+  var ann = $('.announce');
+  if (ann) {
+    var gone = false; try { gone = sessionStorage.getItem('v-ann') === '1'; } catch (e) { /* private mode */ }
+    if (gone) ann.style.display = 'none';
+    else { var ax = document.createElement('button'); ax.type = 'button'; ax.className = 'ann-x'; ax.setAttribute('aria-label', 'Close'); ax.innerHTML = '&times;'; ax.addEventListener('click', function () { ann.style.display = 'none'; try { sessionStorage.setItem('v-ann', '1'); } catch (e) { /* ignore */ } }); ann.appendChild(ax); }
+  }
+  if (!/checkout\.html$/.test(location.pathname) && !/cart\.html$/.test(location.pathname)) {
+    var fab = document.createElement('a'); fab.className = 'fab-cart'; fab.href = 'cart.html'; fab.setAttribute('aria-label', 'Shopping bag');
+    fab.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span class="badge-count" data-cart-count data-n="0">0</span>';
+    document.body.appendChild(fab);
+    $$('[data-cart-count]', fab).forEach(function (b) { b.textContent = cartState.count; b.setAttribute('data-n', cartState.count); });
+  }
+  var bnRow = $('.bn-row');
+  if (bnRow) {
+    var tiles = $$('.bn', bnRow), cur = 0, timer = null;
+    if (tiles.length > 1) {
+      bnRow.classList.add('slides'); tiles[0].classList.add('on');
+      var dots = document.createElement('div'); dots.className = 'bn-dots';
+      tiles.forEach(function (t, i) { var d = document.createElement('button'); d.type = 'button'; d.setAttribute('aria-label', 'Banner ' + (i + 1)); d.addEventListener('click', function () { go(i); play(); }); dots.appendChild(d); });
+      var mk = function (c, t, l) { var b = document.createElement('button'); b.type = 'button'; b.className = 'bn-arrow ' + c; b.setAttribute('aria-label', l); b.textContent = t; return b; };
+      var pb = mk('p', '‹', 'Previous banner'), nb = mk('n', '›', 'Next banner');
+      var go = function (i) { cur = (i + tiles.length) % tiles.length; tiles.forEach(function (t, k) { t.classList.toggle('on', k === cur); }); [].forEach.call(dots.children, function (d, k) { d.classList.toggle('on', k === cur); }); };
+      var play = function () { clearInterval(timer); if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; timer = setInterval(function () { if (window.innerWidth > 900 && !document.hidden) go(cur + 1); }, 5500); };
+      pb.addEventListener('click', function () { go(cur - 1); play(); }); nb.addEventListener('click', function () { go(cur + 1); play(); });
+      bnRow.appendChild(pb); bnRow.appendChild(nb); bnRow.appendChild(dots); go(0); play();
+      bnRow.addEventListener('mouseenter', function () { clearInterval(timer); }); bnRow.addEventListener('mouseleave', play);
+    }
+  }
 })();

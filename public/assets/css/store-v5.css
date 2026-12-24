@@ -396,3 +396,53 @@ body.home .announce{background:#111;color:#fff}
 }
 .bn-eyebrow{color:#fff;opacity:.9}
 @media (max-width:900px){.btm .badge-count{box-shadow:none}.btm .badge-count[data-n="0"]{display:none}}
+
+/* ===== v6.1 — desktop header like the reference: search left, big wordmark, centred menu row; one big banner ===== */
+@media (min-width:1025px){
+  .header-row{grid-template-columns:auto 1fr auto 1fr auto auto auto;grid-template-rows:auto auto;gap:0 10px;padding-top:14px;max-width:none}
+  .header .tools{display:contents}
+  .header [data-search]{grid-column:1;grid-row:1;width:50px;height:50px;border:2px solid #e3e3e3;border-radius:50%}
+  .header .logo{grid-column:3;grid-row:1;font-size:clamp(40px,3.6vw,58px);letter-spacing:.36em;padding:6px 0 10px .36em}
+  .header #vThemeBtn{grid-column:5;grid-row:1}.header #vLangBtn{grid-column:6;grid-row:1}
+  .header .tools a[href="cart.html"]{display:none}
+  .header .nav{grid-column:1/-1;grid-row:2;justify-self:stretch;display:flex;justify-content:center;gap:clamp(26px,3.4vw,56px);margin-top:12px;border-top:1px solid #ececec;padding:0}
+  :root[data-theme=dark] .header .nav{border-top-color:#222}
+  .header .nav a,.header .nav-parent{font-size:17px;font-weight:500;padding:17px 2px;letter-spacing:.01em}
+  .header .nav-parent{display:inline-flex}
+  .header .nav a::after,.header .nav-parent::after{bottom:10px}
+}
+/* floating bag (computers) */
+.fab-cart{display:none}
+@media (min-width:901px){
+  .fab-cart{display:grid;place-items:center;position:fixed;right:26px;bottom:110px;z-index:60;width:68px;height:68px;border-radius:50%;background:var(--lime);color:#fff;box-shadow:0 14px 30px -10px rgba(0,0,0,.45);transition:transform .2s}
+  .fab-cart:hover{transform:scale(1.07)}
+  .fab-cart svg{width:30px;height:30px}
+  .fab-cart .badge-count{position:absolute;top:-6px;right:-4px;width:26px;height:26px;border-radius:50%;background:#111;color:#fff;font-size:13px;display:grid;place-items:center;box-shadow:none}
+}
+/* dismissible top bar */
+.announce{position:relative}
+.ann-x{position:absolute;right:10px;top:50%;translate:0 -50%;width:32px;height:32px;border:0;background:none;color:inherit;font-size:24px;line-height:1;cursor:pointer;opacity:.8}
+.ann-x:hover{opacity:1}
+/* banner carousel (computers) */
+.bn-d{display:none}
+@media (min-width:901px){
+  .bn-row.slides{display:block;position:relative;height:clamp(440px,43vw,700px);overflow:hidden;background:#111}
+  .bn-row.slides .bn{position:absolute;inset:0;aspect-ratio:auto;opacity:0;visibility:hidden;transition:opacity .9s,visibility .9s;transform:none}
+  .bn-row.slides .bn.on{opacity:1;visibility:visible;z-index:1}
+  .bn-row.slides .bn-1{background:#151515}.bn-row.slides .bn-2{background:#14213d}.bn-row.slides .bn-3{background:#3a3326}.bn-row.slides .bn-4{background:#2b1f19}
+  .bn-row.slides .bn:not(.has-wide) .bn-m{inset:auto;right:9%;top:6%;height:88%;width:auto;aspect-ratio:4/5;border-radius:22px;z-index:0}
+  .bn-row.slides .bn:not(.has-wide)::after{display:none}
+  .bn-row.slides .bn.has-wide .bn-m{display:none}
+  .bn-row.slides .bn.has-wide .bn-d{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+  .bn-row.slides .bn.has-wide::after{background:linear-gradient(90deg,rgba(0,0,0,.5),rgba(0,0,0,0) 55%)}
+  .bn-row.slides .bn-txt{top:0;bottom:0;left:clamp(40px,8vw,150px);right:auto;max-width:min(560px,46%);justify-content:center;padding:0;gap:10px}
+  .bn-row.slides .bn-eyebrow{font-size:clamp(24px,2.6vw,40px)}
+  .bn-row.slides .bn h2{font-size:clamp(34px,4.4vw,68px);line-height:1.02;font-weight:700}
+  .bn-row.slides .bn-txt::after{content:"Shop now";align-self:flex-start;margin-top:14px;padding:12px 28px;border-radius:999px;background:#fff;color:#111;font-weight:600;font-size:15px}
+  .bn-dots{position:absolute;left:0;right:0;bottom:20px;display:flex;justify-content:center;gap:9px;z-index:3}
+  .bn-dots button{width:11px;height:11px;border-radius:50%;border:0;background:rgba(255,255,255,.45);cursor:pointer;padding:0;transition:.25s}
+  .bn-dots button.on{background:#fff;width:30px;border-radius:6px}
+  .bn-arrow{position:absolute;top:50%;translate:0 -50%;z-index:3;width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.85);color:#111;font-size:22px;cursor:pointer;display:grid;place-items:center}
+  .bn-arrow.p{left:22px}.bn-arrow.n{right:22px}
+}
+@media (max-width:900px){.bn-dots,.bn-arrow{display:none}.bn.has-wide .bn-d{display:none}}
