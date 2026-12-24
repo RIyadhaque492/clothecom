@@ -4,6 +4,7 @@ const { bad, HttpError } = require('../lib/http');
 const { str, phone, email, safeEqual, randomToken } = require('../lib/validate');
 const cart = require('./cart');
 const core = require('./core');
+const stock = require('./stock');
 
 const METHODS = ['cod', 'bkash', 'nagad', 'card'];
 const WALLETS = ['bkash', 'nagad'];
@@ -65,7 +66,7 @@ async function createOrder(cid, input) {
 
     for (const i of q.items) {
       // atomic "only if enough stock" decrement: two buyers can never both get the last shirt
-      if ((await t.run('UPDATE products SET stock = stock - $1 WHERE id = $2 AND stock >= $1', [i.qty, i.productId])) !== 1) throw bad(`Sorry, "${i.name}" just sold out.`);
+      if (!(await stock.take(t, i.productId, i.size, i.qty))) throw bad(`Sorry, "${i.name}" just sold out.`);
       await t.run('INSERT INTO order_items (order_id,product_id,name,image,size,color,unit_price,qty,line_total) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
         [orderId, i.productId, i.name, i.image, i.size, i.color, i.unitPrice, i.qty, i.lineTotal]);
     }

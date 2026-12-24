@@ -23,6 +23,15 @@ CREATE TABLE IF NOT EXISTS products (
   description TEXT, sizes TEXT, colors TEXT, extra_images TEXT, sku TEXT, created_at BIGINT
 );
 
+-- stock per size (when a product has rows here, these numbers are the real stock; products.stock is their total)
+CREATE TABLE IF NOT EXISTS product_sizes (
+  product_id TEXT NOT NULL, size TEXT NOT NULL, stock INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (product_id, size)
+);
+-- photos uploaded from the admin (base64, already shrunk in the browser); served at /media/<id>
+CREATE TABLE IF NOT EXISTS images (
+  id TEXT PRIMARY KEY, mime TEXT NOT NULL, data TEXT NOT NULL, bytes INTEGER NOT NULL, created_at BIGINT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS collections (
   slug TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, seo_title TEXT, meta_description TEXT,
   sort INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1

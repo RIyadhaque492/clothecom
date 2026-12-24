@@ -6,6 +6,7 @@ const path = require('node:path');
 const config = require('../config');
 const db = require('../db');
 const { isHttps } = require('./http');
+const stockSvc = require('../services/stock');
 
 const PLACEHOLDER = 'https://YOUR-USERNAME.github.io/YOUR-REPO/';
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,9 +18,10 @@ async function loadCache() {
   if (cache && cache.exp > Date.now()) return cache;
   const settings = Object.fromEntries((await db.all('SELECT key, value FROM settings')).map((r) => [r.key, r.value]));
   const redirects = new Map((await db.all('SELECT from_path, to_path, code FROM redirects')).map((r) => [r.from_path, r]));
-  const products = new Map((await db.all('SELECT id,name,collection,price,sale_price,image,url,stock,active,sizes FROM products')).map((p) => [p.url, p]));
+  const sizeStock = await stockSvc.allSizeStock(db);
+  const products = new Map((await db.all('SELECT id,name,collection,price,sale_price,image,url,stock,active,sizes,created_at FROM products ORDER BY COALESCE(created_at,0) DESC')).map((p) => [p.url, Object.assign(p, { sizeStock: sizeStock[p.id] || null })]));
   const collections = await db.all('SELECT slug,name FROM collections WHERE active = 1 ORDER BY sort,name');
-  cache = { exp: Date.now() + 10_000, settings, redirects, products, collections };
+  cache = { exp: Date.now() + 3_000, settings, redirects, products, collections };
   return cache;
 }
 const origin = (req) => (config.baseUrl ? config.baseUrl.replace(/\/+$/, '') : `${isHttps(req) ? 'https' : 'http'}://${req.headers.host}`);
@@ -45,8 +47,9 @@ async function publicSite() {
 async function publicCatalog() {
   const rows = await db.all('SELECT id,name,collection,price,sale_price,image,url,stock,active,sizes FROM products');
   const cols = await db.all('SELECT slug,name FROM collections WHERE active = 1 ORDER BY sort,name');
+  const ss = await stockSvc.allSizeStock(db);
   return {
-    products: rows.map((p) => ({ id: p.id, name: p.name, col: p.collection, price: p.price, sale: p.sale_price, img: p.image, url: p.url, stock: p.stock, active: !!p.active, sizes: (p.sizes || 'S M L XL XXL').split(' ') })),
+    products: rows.map((p) => ({ sizeStock: ss[p.id] || null, id: p.id, name: p.name, col: p.collection, price: p.price, sale: p.sale_price, img: p.image, url: p.url, stock: p.stock, active: !!p.active, sizes: (p.sizes || 'S M L XL XXL').split(' ') })),
     collections: cols
   };
 }
@@ -72,17 +75,41 @@ async function finish(h) {
   return decorateAnnounce(h, c.settings);
 }
 
-function productMain(p, settings) {
+const IC = (d) => `<svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const PERKS = `<ul class="pdp-perks"><li>${IC('<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>')} Delivery all over Bangladesh — 1–3 days in Dhaka</li><li>${IC('<rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>')} Cash on Delivery, bKash &amp; Nagad</li><li>${IC('<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>')} 7-day exchange on unworn shirts</li></ul>`;
+const SIZE_MODAL = `<div class="modal" id="modal-size" role="dialog" aria-label="Size guide"><div class="modal-card"><button class="icon-btn modal-x" type="button" data-close-modal aria-label="Close">${IC('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>').replace('width="20" height="20"', 'width="22" height="22"')}</button><h3>Size guide</h3><div class="table-wrap"><table class="data"><thead><tr><th>Size</th><th>Chest (in)</th><th>Length (in)</th><th>Shoulder (in)</th><th>Sleeve (in)</th></tr></thead><tbody><tr><td>S</td><td>38</td><td>27.5</td><td>17</td><td>24</td></tr><tr><td>M</td><td>40</td><td>28.5</td><td>17.5</td><td>24.5</td></tr><tr><td>L</td><td>42</td><td>29.5</td><td>18</td><td>25</td></tr><tr><td>XL</td><td>44</td><td>30.5</td><td>18.5</td><td>25.5</td></tr><tr><td>XXL</td><td>46</td><td>31.5</td><td>19</td><td>26</td></tr></tbody></table></div><p class="muted" style="margin-top:12px">Measurements are of the garment. If you are between sizes, choose the larger one.</p></div></div>`;
+const DEFAULT_CARE = 'Machine wash cold with similar colours. Do not bleach. Warm iron if needed. Dry in shade to keep the colour.';
+
+/** The description box in the admin may hold plain text and lines like "Fabric: Cotton blend" — those become the neat Details table. */
+function splitDescription(text) {
+  const paras = [], specs = [];
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = /^([A-Za-z][A-Za-z0-9 ./&()-]{1,24}):\s*(\S.*)$/.exec(line);
+    if (m) specs.push([m[1].trim(), m[2].trim()]); else paras.push(line);
+  }
+  return { paras, specs };
+}
+
+function productMain(p, settings, sizeStock, draft, related) {
   const price = p.sale_price && p.sale_price < p.price;
   const off = price ? Math.round(((p.price - p.sale_price) / p.price) * 100) : 0;
+  const eff = price ? p.sale_price : p.price;
   const sizes = (p.sizes || 'S M L XL XXL').split(' ').filter(Boolean);
   const colors = (p.colors || '').split(',').map((x) => x.trim()).filter(Boolean);
   const imgs = [p.image, ...(p.extra_images || '').split('\n').filter(Boolean)];
   const out = p.stock <= 0;
   const thumbs = imgs.length > 1 ? imgs.map((u, i) => `<button class="thumb${i ? '' : ' on'}" type="button" data-src="${esc(u)}" aria-label="View image ${i + 1}"><img src="${esc(u)}" alt="" width="88" height="110"></button>`).join('') : '';
   const col = p.collection ? `<a href="collection-${esc(p.collection)}.html">${esc(p.collection_name || p.collection)}</a> / ` : '';
-  const desc = esc(p.description || '').replace(/\n/g, '<br>');
-  return `
+  const { paras, specs } = splitDescription(p.description);
+  const rows = [...specs];
+  if (!rows.some(([k]) => /^size/i.test(k))) rows.push(['Sizes', sizes.join(', ')]);
+  if (colors.length && !rows.some(([k]) => /^colou?r/i.test(k))) rows.push(['Colours', colors.join(', ')]);
+  if (p.collection_name && !rows.some(([k]) => /^style/i.test(k))) rows.push(['Style', p.collection_name.replace(/ shirts?$/i, '')]);
+  const stockNote = out ? '<span class="muted">Currently sold out</span>' : p.stock <= 5 ? `<span class="stock-note" style="color:#9a3b00">Only ${p.stock} left</span>` : '<span class="stock-note">In stock — ships in 24 hours</span>';
+  const more = (related || []).map((r, i) => cardHtml(r, 1000 + i).replace(/data-i="[^"]*"/, `data-i="${i}"`)).join('');
+  return `${draft ? '<div class="wrap"><p class="preview-note">Preview only — this product is a draft, so customers cannot see it yet.</p></div>' : ''}
 <nav class="crumbs wrap" aria-label="Breadcrumb"><a href="index.html">Home</a> / ${col}<span aria-current="page">${esc(p.name)}</span></nav>
 <div class="wrap" data-product="${esc(p.id)}">
   <div class="pdp">
@@ -92,28 +119,44 @@ function productMain(p, settings) {
     <div class="pdp-info">
       <h1>${esc(p.name)}</h1>
       ${p.sku ? `<div class="rating"><span>SKU ${esc(p.sku)}</span></div>` : ''}
-      <p class="price">${tk(price ? p.sale_price : p.price)} ${price ? `<s>${tk(p.price)}</s> <span class="off">Save ${tk(p.price - p.sale_price)}</span>` : ''}</p>
-      ${desc ? `<p>${desc}</p>` : ''}
+      <p class="price">${tk(eff)} ${price ? `<s>${tk(p.price)}</s> <span class="off">Save ${tk(p.price - p.sale_price)}</span>` : ''}</p>
+      ${paras.map((x) => `<p>${esc(x)}</p>`).join('')}
       <form id="buyForm" novalidate>
         ${colors.length ? `<fieldset class="opt"><legend>Colour</legend><div class="chips">${colors.map((c, i) => `<label class="chip"><input type="radio" name="color" value="${esc(c)}"${i ? '' : ' checked'}><span>${esc(c)}</span></label>`).join('')}</div></fieldset>` : ''}
-        <fieldset class="opt"><legend>Size</legend><div class="chips">${sizes.map((s) => `<label class="chip"><input type="radio" name="size" value="${esc(s)}"><span>${esc(s)}</span></label>`).join('')}</div></fieldset>
-        <div class="opt"><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div class="qty"><button type="button" data-qty="-1" aria-label="Decrease quantity">−</button><input id="qty" type="number" value="1" min="1" max="20" aria-label="Quantity"><button type="button" data-qty="1" aria-label="Increase quantity">+</button></div>${out ? '<span class="muted">Currently sold out</span>' : p.stock <= 5 ? `<span class="muted">Only ${p.stock} left</span>` : ''}</div></div>
+        <fieldset class="opt"><legend>Size <button type="button" data-open-modal="size">Size guide</button></legend><div class="chips">${sizes.map((s) => { const gone = sizeStock && !(sizeStock[s] > 0); return `<label class="chip${gone ? ' out' : ''}"><input type="radio" name="size" value="${esc(s)}"${gone ? ' disabled' : ''}><span>${esc(s)}</span></label>`; }).join('')}</div></fieldset>
+        <div class="opt"><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div class="qty"><button type="button" data-qty="-1" aria-label="Decrease quantity">−</button><input id="qty" type="number" value="1" min="1" max="20" aria-label="Quantity"><button type="button" data-qty="1" aria-label="Increase quantity">+</button></div>${stockNote}</div></div>
         <p id="buyMsg" role="alert" style="color:var(--err);font-weight:500;margin:14px 0 0" hidden></p>
         <div class="buy-row"><button class="btn btn-dark" type="submit" data-mode="add"${out ? ' disabled' : ''}>Add to bag</button><button class="btn btn-accent" type="submit" data-mode="buy"${out ? ' disabled' : ''}>Order now</button></div>
       </form>
-      <div class="acc"><details open><summary>Delivery &amp; exchange</summary><div class="acc-body">${esc(settings.delivery_estimate || 'Dhaka 1–3 working days, outside Dhaka 3–5 days')}. Exchange within ${esc(settings.return_days || '7')} days of delivery — see <a class="link" href="delivery-returns.html">delivery &amp; returns</a>.</div></details></div>
+      ${PERKS}
+      <div class="acc">
+        <details open><summary>Details</summary><div class="acc-body"><table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table></div></details>
+        <details><summary>Care</summary><div class="acc-body">${esc(settings.care_text || DEFAULT_CARE)}</div></details>
+        <details><summary>Delivery &amp; exchange</summary><div class="acc-body">${esc(settings.delivery_estimate || 'Dhaka 1–3 working days, outside Dhaka 3–5 days')}. Exchange within ${esc(settings.return_days || '7')} days of delivery — see <a class="link" href="delivery-returns.html">delivery &amp; returns</a>.</div></details>
+      </div>
     </div>
   </div>
-</div>`;
+
+  <section class="section tight"><div class="review-grid">
+    <div><h2 style="font-family:var(--serif);font-size:30px;margin-bottom:12px">Reviews</h2><p class="muted">No reviews yet for this shirt.</p></div>
+    <div><div class="review"><h4>Be the first to review</h4><p>Bought this shirt? Tell us how it fits on our <a class="link" href="contact.html">contact page</a>.</p></div></div>
+  </div></section>
+${more ? `
+  <section class="section tight"><div class="sec-head"><h2>You may also like</h2></div><div class="grid h-scroll">${more}</div></section>` : ''}
+</div>
+<div class="sticky-buy"><span class="price">${tk(eff)}</span><button class="btn btn-dark" type="button" data-sticky-add${out ? ' disabled' : ''}>Add to bag</button></div>
+${SIZE_MODAL}`;
 }
 
-async function renderProduct(req, id) {
+async function renderProduct(req, id, opts = {}) {
   const p = await db.one('SELECT p.*, c.name AS collection_name FROM products p LEFT JOIN collections c ON c.slug = p.collection WHERE p.id = $1', [id]);
-  if (!p || !p.active) return null;
+  if (!p || (!p.active && !opts.preview)) return null;
+  const sizeStock = (await stockSvc.allSizeStock(db))[p.id] || null;
+  const related = await db.all('SELECT id,name,collection,price,sale_price,image,url,stock,sizes FROM products WHERE active = 1 AND id <> $1 ORDER BY (CASE WHEN collection = $2 THEN 0 ELSE 1 END), COALESCE(created_at,0) DESC LIMIT 8', [p.id, p.collection || '']);
   const s = (await loadCache()).settings;
   const fmt = s.seo_title_product || '{name} | {store}';
   const title = fmt.replace('{name}', p.name).replace('{store}', s.store_name || 'Velora');
-  return finish(shell(req, { title, description: (p.description || `${p.name} — ${tk(p.sale_price || p.price)}`).slice(0, 160), canonicalPath: '/product/' + p.id, main: productMain(p, s) }));
+  return finish(shell(req, { title, description: (p.description || `${p.name} — ${tk(p.sale_price || p.price)}`).slice(0, 160), canonicalPath: '/product/' + p.id, main: productMain(p, s, sizeStock, !p.active, related), noindex: !p.active }));
 }
 
 async function renderPage(req, slug) {
@@ -137,7 +180,7 @@ const tagsHtml = (p) => (p.sale_price && p.sale_price < p.price ? `<span class="
 
 function cardHtml(p, n) {
   const eff = p.sale_price && p.sale_price < p.price ? p.sale_price : p.price;
-  return `<article class="card" data-col="${esc(p.collection || '')}" data-price="${eff}" data-sizes="${esc(p.sizes || 'S M L XL XXL')}" data-sale="${eff < p.price ? 1 : 0}" data-name="${esc(p.name)}" data-i="${1000 + n}" data-rev="0">
+  return `<article class="card" data-col="${esc(p.collection || '')}" data-price="${eff}" data-sizes="${esc(p.sizes || 'S M L XL XXL')}" data-sale="${eff < p.price ? 1 : 0}" data-name="${esc(p.name)}" data-i="${n - 1000}" data-rev="0">
   <div class="card-img"><a href="${esc(p.url)}" tabindex="-1" aria-hidden="true"><img src="${esc(p.image)}" alt="${esc(p.name)}" width="400" height="500" loading="lazy"></a>${tagsHtml(p)}</div>
   <div class="card-body"><h3><a href="${esc(p.url)}">${esc(p.name)}</a></h3>${priceHtml(p)}</div>
 </article>`;
@@ -154,6 +197,14 @@ function decorateCards(h, c, file) {
       .replace(/<span class="tag tag-sale">[^<]*<\/span>/, '').replace(/<span class="tag tag-out">[^<]*<\/span>/, '')
       .replace(/loading="lazy"><\/a>/, () => `loading="lazy"></a>${tagsHtml(p)}`).replace(/<p class="price">[\s\S]*?<\/p>/, () => priceHtml(p));
   });
+  if (path.basename(file) === 'index.html' && path.dirname(file) === config.publicDir) {
+    const fresh = [...c.products.values()].filter((p) => p.active && p.url.startsWith('product/')).slice(0, 8);
+    const open = '<div class="grid h-scroll">', at = h.indexOf(open);
+    if (fresh.length && at > -1) h = h.slice(0, at + open.length) + fresh.map(cardHtml).join('') + h.slice(at + open.length);
+    const allOpen = '<div class="grid shirt-grid" id="homeGrid">', at2 = h.indexOf(allOpen);
+    const every = [...c.products.values()].filter((p) => p.active && p.url.startsWith('product/')).slice(0, 80);
+    if (every.length && at2 > -1) h = h.slice(0, at2 + allOpen.length) + every.map(cardHtml).join('') + h.slice(at2 + allOpen.length);
+  }
   const base = path.basename(file), colMatch = /^collection-([a-z0-9-]+)\.html$/.exec(base);
   if (base === 'shop.html' || colMatch) {
     const extra = [...c.products.values()].filter((p) => p.active && p.url.startsWith('product/') && (base === 'shop.html' || p.collection === colMatch[1]));
@@ -180,14 +231,13 @@ function decoratePdp(h, c, file) {
 function decorateHero(h, c) {
   let banners = []; try { banners = JSON.parse(c.settings.banners_json || '[]'); } catch (_) { return h; }
   if (!Array.isArray(banners) || !banners.length) return h;
-  return h.replace(/<div class="slide slide-(\d)([^"]*)">([\s\S]*?)(?=<div class="slide slide-\d|<button class="hero-nav)/g, (blk, n, cls) => {
+  return h.replace(/<a class="bn bn-(\d)"([^>]*)>([\s\S]*?)<\/a>/g, (blk, n) => {
     const b = banners[Number(n) - 1];
     if (!b || typeof b !== 'object') return blk;
     if (b.on === false && n !== '1') return '';
-    if (b.eyebrow) blk = blk.replace(/(<p class="eyebrow">)[^<]*/, (m, a) => a + esc(b.eyebrow));
-    if (b.headline) blk = blk.replace(/(<h[12]>)[^<]*/, (m, a) => a + esc(b.headline));
-    if (b.sub) blk = blk.replace(/(<p class="lead">)[^<]*/, (m, a) => a + esc(b.sub));
-    if (b.link && /^(https?:\/\/|\/|[a-z0-9_./?=&#-]+$)/i.test(b.link) && !/^\s*(javascript|data):/i.test(b.link)) blk = blk.replace(/(<a class="btn btn-light" href=")[^"]*"/, (m, a) => a + esc(b.link) + '"');
+    if (b.eyebrow) blk = blk.replace(/(<small class="bn-eyebrow">)[^<]*/, (m, a) => a + esc(b.eyebrow));
+    if (b.headline) blk = blk.replace(/(<h2>)[^<]*/, (m, a) => a + esc(b.headline));
+    if (b.link && /^(https?:\/\/|\/|[a-z0-9_./?=&#-]+$)/i.test(b.link) && !/^\s*(javascript|data):/i.test(b.link)) blk = blk.replace(/^<a class="bn bn-(\d)" href="[^"]*"/, (m, d) => `<a class="bn bn-${d}" href="${esc(b.link)}"`);
     return blk;
   });
 }
@@ -262,7 +312,7 @@ async function productsJs() {
   const cat = db.catalog;
   const data = Object.assign({}, cat, {
     freeOver: Number(s.free_over) || 0, shipDhaka: Number(s.ship_dhaka) || 0, shipOut: Number(s.ship_other) || 0,
-    products: [...c.products.values()].filter((p) => p.active).map((p) => ({ id: p.id, name: p.name, col: p.collection, price: p.price, sale: p.sale_price || null, img: p.image, url: p.url }))
+    products: [...c.products.values()].filter((p) => p.active).map((p) => ({ id: p.id, name: p.name, col: p.collection, price: p.price, sale: p.sale_price || null, img: p.image, url: p.url, stock: p.stock, sizeStock: p.sizeStock || null }))
   });
   return '/* Product list, served live from the database. */\nwindow.VELORA = ' + JSON.stringify(data) + ';\n';
 }

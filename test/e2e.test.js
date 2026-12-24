@@ -297,3 +297,88 @@ async function adminStock(id) {
   const db = require('../server/db');
   return (await db.one('SELECT stock FROM products WHERE id = $1', [id])).stock;
 }
+
+test('admin products: gallery upload, stock per size, draft preview, home + shop listing', async () => {
+  const a = await adminClient();
+  // --- gallery upload: only real photos are accepted, then served publicly with long caching
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(400, 7)]);
+  assert.equal((await a.call('POST', '/api/admin/upload', { dataUrl: 'data:image/svg+xml;base64,' + jpeg.toString('base64') })).status, 400, 'svg refused');
+  assert.equal((await a.call('POST', '/api/admin/upload', { dataUrl: 'data:image/jpeg;base64,' + Buffer.alloc(400, 1).toString('base64') })).status, 400, 'bad signature refused');
+  assert.equal((await new Client().call('POST', '/api/admin/upload', { dataUrl: 'data:image/jpeg;base64,' + jpeg.toString('base64') })).status, 401, 'login required');
+  const up = await a.call('POST', '/api/admin/upload', { dataUrl: 'data:image/jpeg;base64,' + jpeg.toString('base64') });
+  assert.equal(up.status, 201, up.text);
+  const media = await fetch(base + up.json.url);
+  assert.equal(media.status, 200); assert.equal(media.headers.get('content-type'), 'image/jpeg');
+  assert.match(media.headers.get('cache-control'), /immutable/);
+  assert.equal((await fetch(base + '/media/ffffffffffffffffff.jpg')).status, 404);
+
+  // --- create with stock per size
+  const body = { name: 'Gallery Test Shirt', price: 1700, sizes: ['M', 'L', 'XL'], sizeStock: { M: 2, L: 0, XL: 5 }, image: up.json.url, collection: 'casual', active: true };
+  const cr = await a.call('POST', '/api/admin/products', body);
+  assert.equal(cr.status, 201, cr.text);
+  const id = cr.json.id;
+  const one = (await a.call('GET', '/api/admin/products/' + id)).json.product;
+  assert.equal(one.stock, 7, 'total = sum of sizes'); assert.deepEqual(one.sizeStock, { M: 2, L: 0, XL: 5 });
+
+  // --- a sold-out size cannot be bought, the others can; stock drops for that size only
+  const c = new Client();
+  assert.equal((await c.call('POST', '/api/cart/items', { productId: id, size: 'L', qty: 1 })).status, 400, 'L is sold out');
+  assert.equal((await c.call('POST', '/api/cart/items', { productId: id, size: 'M', qty: 3 })).status, 400, 'only 2 of M');
+  await fillCart(c, [[id, 'M', '', 2]]);
+  const ord = await c.call('POST', '/api/checkout', { ...cust, payment: { method: 'cod' } });
+  assert.equal(ord.status, 201, ord.text);
+  let now = (await a.call('GET', '/api/admin/products/' + id)).json.product;
+  assert.deepEqual(now.sizeStock, { M: 0, L: 0, XL: 5 }); assert.equal(now.stock, 5);
+  // cancelling puts the pieces back into the right size
+  await a.call('POST', `/api/admin/orders/${ord.json.orderNo}/status`, { status: 'Cancelled' });
+  now = (await a.call('GET', '/api/admin/products/' + id)).json.product;
+  assert.deepEqual(now.sizeStock, { M: 2, L: 0, XL: 5 }); assert.equal(now.stock, 7);
+
+  // --- quick stock update for one product (size by size)
+  assert.equal((await a.call('PATCH', '/api/admin/products/' + id, { sizeStock: { M: 4, L: 3, XL: 1 } })).status, 200);
+  now = (await a.call('GET', '/api/admin/products/' + id)).json.product;
+  assert.deepEqual(now.sizeStock, { M: 4, L: 3, XL: 1 }); assert.equal(now.stock, 8);
+  assert.equal((await a.call('PATCH', '/api/admin/products/' + id, { sizeStock: { M: -1 } })).status, 400);
+  const pd = await (await fetch(base + '/assets/js/products-data.js')).text();
+  assert.match(pd, /"sizeStock":\{"M":4,"L":3,"XL":1\}/);
+
+  // --- customers see it: home page (first in New arrivals), shop (newest first), its collection, product page with per-size buttons
+  const home = await (await fetch(base + '/')).text();
+  assert.ok(home.indexOf('Gallery Test Shirt') > -1 && home.indexOf('Gallery Test Shirt') < home.indexOf('Classic White Oxford Shirt'), 'on the home page, before the old shirts');
+  const gridAt = home.indexOf('id="homeGrid"');
+  assert.ok(gridAt > -1 && home.indexOf('Gallery Test Shirt', gridAt) > gridAt, 'new shirt is also in the all-shirts grid');
+  assert.ok(home.indexOf('class="marquee marquee-top"') > -1 && home.indexOf('class="marquee marquee-top"') < home.indexOf('class="header"'), 'marquee is at the very top');
+  for (const gone of ['faq-board', 'Why Velora', 'Shop by style', 'class="bento"']) assert.ok(!home.includes(gone), gone + ' removed from home');
+  assert.ok(home.includes('class="bn bn-1"') && home.includes('New season shirts are here') && home.includes('id="homeMore"'), 'banner row, new season heading, view more');
+  assert.ok(!/<h3>Shop<\/h3>/.test(home), 'footer Shop column removed');
+  const shop = await (await fetch(base + '/shop.html')).text();
+  assert.match(shop, /Gallery Test Shirt[\s\S]*?data-i="-/, 'shop card present');
+  assert.match(shop.match(/data-i="(-?\d+)"[^>]*data-rev="\d*"[^>]*>\s*<div class="card-img"><a href="product\/[^"]*"/)?.[0] || '', /data-i="-/, 'new products sort first');
+  assert.ok((await (await fetch(base + '/collection-casual.html')).text()).includes('Gallery Test Shirt'));
+  await a.call('PATCH', '/api/admin/products/' + id, { sizeStock: { M: 4, L: 0, XL: 1 } });
+  const pdp = await (await fetch(base + '/product/' + id)).text();
+  assert.match(pdp, /class="chip out"><input type="radio" name="size" value="L" disabled>/, 'L greyed out');
+  // the page of an admin product is as complete as the old shirts: size guide, stock line, details table, care, reviews, more shirts, sticky bar
+  assert.match(pdp, /data-open-modal="size">Size guide</); assert.match(pdp, /id="modal-size"/);
+  assert.match(pdp, /In stock — ships in 24 hours|Only \d+ left/); assert.match(pdp, /class="pdp-perks"/);
+  assert.match(pdp, /<summary>Details<\/summary>[\s\S]*?<td>Sizes<\/td><td>M, L, XL<\/td>/); assert.match(pdp, /<summary>Care<\/summary>/);
+  assert.match(pdp, /<h2[^>]*>Reviews<\/h2>/); assert.match(pdp, /You may also like/); assert.match(pdp, /class="sticky-buy"/);
+  // "Fabric: …" lines in the description become table rows
+  const d2 = (await a.call('POST', '/api/admin/products', { name: 'Spec Shirt', price: 1200, sizes: ['M'], sizeStock: { M: 3 }, description: 'Soft everyday shirt.\nFabric: Cotton Blend\nGSM: 150-160' })).json.id;
+  const pdp2 = await (await fetch(base + '/product/' + d2)).text();
+  assert.match(pdp2, /<p>Soft everyday shirt\.<\/p>/); assert.match(pdp2, /<td>Fabric<\/td><td>Cotton Blend<\/td>/); assert.match(pdp2, /<td>GSM<\/td><td>150-160<\/td>/); assert.ok(!pdp2.includes('<p>Fabric:'));
+  await a.call('DELETE', '/api/admin/products/' + d2);
+
+  // --- draft: hidden from customers, previewable by the signed-in admin only
+  await a.call('PATCH', '/api/admin/products/' + id, { active: false });
+  assert.equal((await fetch(base + '/product/' + id)).status, 404);
+  assert.ok(!(await (await fetch(base + '/')).text()).includes('Gallery Test Shirt'));
+  const pv = await a.call('GET', '/product/' + id + '?preview=1');
+  assert.equal(pv.status, 200); assert.match(pv.text, /Preview only/); assert.match(pv.text, /noindex/);
+  assert.equal(pv.headers.get('x-frame-options'), 'SAMEORIGIN');
+  assert.equal((await a.call('DELETE', '/api/admin/products/' + id)).status, 400, 'shirts in past orders cannot be deleted');
+  // a never-ordered product can be deleted, and its size rows go with it
+  const tmpP = (await a.call('POST', '/api/admin/products', { name: 'Temp Shirt', price: 900, sizes: ['M'], sizeStock: { M: 1 } })).json.id;
+  assert.equal((await a.call('DELETE', '/api/admin/products/' + tmpP)).status, 200);
+  assert.equal((await require('../server/db').one('SELECT COUNT(*) AS n FROM product_sizes WHERE product_id = $1', [tmpP])).n | 0, 0);
+});

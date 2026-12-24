@@ -1,8 +1,0 @@
-User-agent: *
-Allow: /
-Disallow: /admin/
-Disallow: /cart.html
-Disallow: /checkout.html
-Disallow: /order-success.html
-
-Sitemap: https://YOUR-USERNAME.github.io/YOUR-REPO/sitemap.xml

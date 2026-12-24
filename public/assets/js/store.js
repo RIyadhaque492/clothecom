@@ -52,12 +52,42 @@
 
   /* ---------- drawer, search ---------- */
   var nav = $('#nav'), scrim = $('.drawer-scrim');
+  if (nav && !$('.nav-foot', nav)) {
+    var foot = document.createElement('div'); foot.className = 'nav-foot';
+    foot.innerHTML = '<a class="btn btn-accent" href="shop.html">Shop new arrivals</a><p>Cash on delivery · Free delivery over ৳3,000</p>';
+    nav.appendChild(foot);
+  }
   function drawer(el, open) {
     if (!el) return;
     el.classList.toggle('open', open); scrim.classList.toggle('open', open);
     document.body.style.overflow = open ? 'hidden' : '';
   }
   $$('[data-drawer="nav"]').forEach(function (b) { b.addEventListener('click', function () { drawer(nav, !nav.classList.contains('open')); }); });
+  /* ---------- shop dropdown + swipe rows ---------- */
+  var group = $('.nav-group', nav);
+  if (group) {
+    var parent = $('.nav-parent', group);
+    var setOpen = function (o) { group.classList.toggle('open', o); parent.setAttribute('aria-expanded', o ? 'true' : 'false'); };
+    parent.addEventListener('click', function (e) { e.stopPropagation(); setOpen(!group.classList.contains('open')); });
+    document.addEventListener('click', function (e) { if (window.innerWidth > 1024 && !group.contains(e.target)) setOpen(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+    $$('[data-drawer="nav"]').forEach(function (b) { b.addEventListener('click', function () { if (window.innerWidth <= 1024) setOpen(true); }); });
+  }
+  $$('.h-scroll').forEach(function (g) {
+    if (g.parentNode.classList.contains('h-wrap')) return;
+    var w = document.createElement('div'); w.className = 'h-wrap'; g.parentNode.insertBefore(w, g); w.appendChild(g);
+    function mk(cls, label, d) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'h-btn ' + cls; b.setAttribute('aria-label', label);
+      b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
+      w.appendChild(b); return b;
+    }
+    var prev = mk('h-prev', 'Previous', 'M15 5l-7 7 7 7'), next = mk('h-next', 'Next', 'M9 5l7 7-7 7');
+    function upd() { prev.disabled = g.scrollLeft < 8; next.disabled = g.scrollLeft + g.clientWidth >= g.scrollWidth - 8; }
+    prev.addEventListener('click', function () { g.scrollBy({ left: -g.clientWidth * 0.85 }); });
+    next.addEventListener('click', function () { g.scrollBy({ left: g.clientWidth * 0.85 }); });
+    g.addEventListener('scroll', upd, { passive: true }); window.addEventListener('resize', upd); setTimeout(upd, 100); upd();
+  });
+
   var filters = $('#filters');
   $$('[data-drawer="filters"]').forEach(function (b) { b.addEventListener('click', function () { drawer(filters, !filters.classList.contains('open')); }); });
   if (scrim) scrim.addEventListener('click', function () { drawer(nav, false); drawer(filters, false); });
@@ -158,7 +188,21 @@
   var main = $('[data-product]');
   if (main) {
     var p = byId[main.dataset.product];
+    if (!p) { p = { id: main.dataset.product, name: document.title, price: 0 }; } // admin preview of a draft: not in the public list yet
     vt('ViewContent', { value: p.sale || p.price, currency: 'BDT', ids: [p.id], name: p.name, items: [{ id: p.id, name: p.name, price: p.sale || p.price, qty: 1 }] });
+    var sizeNote = document.createElement('p'); sizeNote.className = 'size-note'; sizeNote.hidden = true;
+    var sizeFs = $('input[name=size]') && $('input[name=size]').closest('fieldset');
+    if (sizeFs) sizeFs.appendChild(sizeNote);
+    if (p && p.sizeStock) {
+      $$('input[name=size]').forEach(function (i) {
+        var left = p.sizeStock[i.value] || 0;
+        if (left <= 0) { i.disabled = true; i.checked = false; i.closest('label').classList.add('out'); i.closest('label').title = 'Sold out'; }
+        i.addEventListener('change', function () {
+          var n = p.sizeStock[i.value] || 0;
+          sizeNote.hidden = n > 5 || n <= 0; sizeNote.textContent = 'Only ' + n + ' left in size ' + i.value + '.';
+        });
+      });
+    }
     var mainImg = $('#mainImg');
     $$('.thumb').forEach(function (t) {
       t.addEventListener('click', function () { mainImg.src = t.dataset.src; $$('.thumb').forEach(function (x) { x.classList.remove('on'); }); t.classList.add('on'); });
@@ -352,5 +396,31 @@
     tf.addEventListener('submit', function (e) { e.preventDefault(); look($('[name=order]', tf).value.trim(), $('[name=phone]', tf).value.trim(), null); });
     var tq = new URLSearchParams(location.search), preNo = tq.get('o'), preTok = tq.get('t');
     if (preNo) { $('[name=order]', tf).value = preNo; if (preTok) look(preNo, '', preTok); }
+  }
+
+  /* ---------- home: style tabs + "View more" ---------- */
+  var hg = $('#homeGrid');
+  if (hg) {
+    var STEP = 8, shown = STEP, filt = 'all', more = $('#homeMore'), empty = $('#homeEmpty');
+    var homeCards = function () { return [].slice.call(hg.children).filter(function (c) { return c.classList.contains('card'); }); };
+    var match = function (c) { return filt === 'all' || (filt === 'sale' ? c.getAttribute('data-sale') === '1' : c.getAttribute('data-col') === filt); };
+    var paint = function () {
+      var n = 0, left = 0;
+      homeCards().forEach(function (c) {
+        if (!match(c)) { c.hidden = true; return; }
+        if (n < shown) { c.hidden = false; n++; } else { c.hidden = true; left++; }
+      });
+      if (more) more.style.display = left ? '' : 'none';
+      if (empty) empty.hidden = n > 0;
+    };
+    [].forEach.call(document.querySelectorAll('.tab-pill'), function (b) {
+      b.addEventListener('click', function () {
+        filt = b.getAttribute('data-f'); shown = STEP;
+        [].forEach.call(document.querySelectorAll('.tab-pill'), function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+        paint();
+      });
+    });
+    if (more) more.addEventListener('click', function () { shown += STEP; paint(); });
+    paint();
   }
 })();

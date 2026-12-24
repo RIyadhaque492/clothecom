@@ -69,3 +69,18 @@ visibility and collection are live, but their text, photos and size chips are ed
 Every shop and admin page has a moon/sun button (dark mode) and a বাং/EN button (Bengali / English) in the top bar; the choice is remembered in the browser.
 Translations live in `public/assets/js/i18n-store.js` and `i18n-admin.js` as `"English text": "বাংলা"` lines - add a line to translate anything still in English.
 Product names, order data and text you type in the admin are not translated. Animations switch off automatically for visitors who set "reduce motion".
+
+## Storefront design (v4)
+`public/assets/css/store-v4.css` layers the navy / coral / gold theme (gradient buttons, glass header, hero, product cards, mobile-first layouts, dark mode) over `store.css`.
+
+### Look & feel (v5)
+`store-v5.css` gives the storefront its black + lime "Elegance" style: black header and hero with four tilted floating shirt panels, scrolling lime strip, bento collection block, lime promo and an FAQ board. All pages share it; dark mode still works. On phones the side menu is now a full-height drawer.
+
+### Adding products (admin)
+- **Photos:** *Choose from gallery* picks a photo from your phone/computer; it is shrunk in the browser and stored in the database (served at `/media/…`), so it works on Vercel where there is no disk. You can still paste an image link instead.
+- **Stock by size:** every size has its own number. A size at 0 is greyed out for customers and cannot be ordered; orders and cancellations update only that size. *Products → Update stock* edits sizes without opening the product.
+- **Preview:** after saving you get a phone/computer preview of the product page. Drafts can be previewed by the signed-in admin only.
+- New products appear first in *New arrivals* on the home page, first in the shop (sort *Newest*) and in their collection.
+
+### Vercel note
+`vercel.json` sends **every** request (including `/shop.html`, `/index.html`, images…) to the Node server. Without this, Vercel would serve the files in `public/` straight from its CDN and the shop pages would never show products added in the admin, prices, banners or stock from the database. After deploying, `https://YOUR-SITE/api/site` should return JSON, and a new product shows first on `/shop.html`.

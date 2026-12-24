@@ -8,6 +8,14 @@ window.VUI_DICT = {
   /* shared words */
   'Save changes': 'পরিবর্তন সংরক্ষণ', 'Save': 'সংরক্ষণ', 'Cancel': 'বাতিল', 'Delete': 'মুছুন', 'Edit': 'সম্পাদনা', 'Back to products': 'পণ্যে ফিরুন', 'Back to pages': 'পেজে ফিরুন', 'Status': 'অবস্থা', 'Published': 'প্রকাশিত', 'Draft': 'খসড়া', 'Active': 'সক্রিয়', 'Hidden': 'লুকানো', 'Hide': 'লুকান', 'Publish': 'প্রকাশ করুন', 'Remove': 'সরান', 'Updated': 'আপডেট',
   'Saved': 'সংরক্ষিত', 'Request failed': 'অনুরোধ ব্যর্থ হয়েছে', 'Signed out': 'সাইন আউট হয়েছে',
+  /* product photos, size stock, preview */
+  'Update stock': 'স্টক আপডেট', 'Save stock': 'স্টক সংরক্ষণ', 'Stock updated': 'স্টক আপডেট হয়েছে', 'Stock for each size': 'প্রতিটি সাইজের স্টক', 'in total': 'মোট',
+  'Choose from gallery': 'গ্যালারি থেকে বাছুন', 'Add photos': 'ছবি যোগ করুন', 'Main photo': 'প্রধান ছবি', 'More photos': 'আরও ছবি', 'Photos': 'ছবি', 'Photo added': 'ছবি যোগ হয়েছে',
+  'Uploading…': 'আপলোড হচ্ছে…', 'Pick a photo from your phone or computer. It is resized automatically.': 'ফোন বা কম্পিউটার থেকে ছবি বাছুন। ছবি নিজে থেকেই ছোট হয়ে যাবে।',
+  'Or paste image links instead': 'অথবা ছবির লিংক পেস্ট করুন', 'Preview': 'প্রিভিউ', 'Product created — preview': 'পণ্য তৈরি হয়েছে — প্রিভিউ', 'Saved — preview': 'সংরক্ষিত — প্রিভিউ',
+  'Phone': 'ফোন', 'Computer': 'কম্পিউটার', 'Open in new tab': 'নতুন ট্যাবে খুলুন', 'Add another': 'আরেকটি যোগ করুন', 'All products': 'সব পণ্য', 'Done': 'সম্পন্ন', 'Close': 'বন্ধ',
+  'Product created': 'পণ্য তৈরি হয়েছে', 'Price': 'দাম', 'No extra photos yet.': 'এখনো বাড়তি ছবি নেই।',
+  'Write a short intro, then put details on their own lines like “Fabric: Cotton blend” or “Fit: Regular fit”. Customers see those lines in a neat Details table on the product page.': 'ছোট একটি পরিচিতি লিখুন, তারপর “Fabric: Cotton blend” বা “Fit: Regular fit”-এর মতো তথ্য আলাদা লাইনে দিন। ক্রেতা পণ্যের পাতায় সেগুলো সুন্দর টেবিলে দেখবে।',
   /* products */
   'Every shirt in your store.': 'আপনার স্টোরের সব শার্ট।', 'Add product': 'পণ্য যোগ করুন', 'Edit product': 'পণ্য সম্পাদনা', 'Product': 'পণ্য', 'Collection': 'কালেকশন', 'Price': 'দাম', 'Stock': 'স্টক', 'Search by name or SKU…': 'নাম বা SKU দিয়ে খুঁজুন…', 'All collections': 'সব কালেকশন', 'All': 'সব', 'Low stock': 'কম স্টক', 'Sold out': 'স্টক শেষ',
   'Create a new shirt for your shop.': 'আপনার শপের জন্য নতুন শার্ট তৈরি করুন।', 'View on shop': 'শপে দেখুন', 'Details': 'বিবরণ', 'Name': 'নাম', 'SKU': 'SKU', 'Description': 'বিবরণ', 'Colours': 'রং', 'Sizes available': 'সাইজ পাওয়া যায়', 'Price & stock': 'দাম ও স্টক', 'Price (৳)': 'দাম (৳)', 'Sale price (৳)': 'অফার দাম (৳)', 'Stock (pieces)': 'স্টক (পিস)',

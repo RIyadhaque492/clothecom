@@ -27,7 +27,7 @@ const MIME = {
 
 function securityHeaders(res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN'); // our own admin preview may frame the shop
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   if (isHttps(res.req)) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
@@ -66,8 +66,16 @@ async function serveDynamic(req, res, pathname) {
   if (pathname === '/assets/js/products-data.js') { res.writeHead(200, { 'Content-Type': MIME['.js'], 'Cache-Control': 'no-cache' }); res.end(req.method === 'HEAD' ? undefined : await site.productsJs()); return true; }
   if (pathname === '/robots.txt') { sendText(req, res, 'text/plain; charset=utf-8', await site.robotsTxt(req)); return true; }
   if (pathname === '/sitemap.xml') { sendText(req, res, 'application/xml', await site.sitemapXml(req)); return true; }
+  const mm = /^\/media\/([a-f0-9]{18})(?:\.(?:jpg|png|webp))?$/.exec(pathname);
+  if (mm) {
+    const img = await db.one('SELECT mime, data FROM images WHERE id = $1', [mm[1]]);
+    if (!img) { notFound(res); return true; }
+    const buf = Buffer.from(img.data, 'base64');
+    res.writeHead(200, { 'Content-Type': img.mime, 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=31536000, immutable', 'Content-Security-Policy': "default-src 'none'" });
+    res.end(req.method === 'HEAD' ? undefined : buf); return true;
+  }
   let m = /^\/product\/([a-z0-9-]{1,80})\/?$/.exec(pathname);
-  if (m) { const h = await site.renderProduct(req, m[1]); if (h) sendHtml(req, res, 200, h); else notFound(res); return true; }
+  if (m) { const preview = (await auth.currentAdmin(req)) !== null; const h = await site.renderProduct(req, m[1], { preview }); if (h) sendHtml(req, res, 200, h); else notFound(res); return true; }
   m = /^\/page\/([a-z0-9-]{1,80})\/?$/.exec(pathname);
   if (m) { const h = await site.renderPage(req, m[1]); if (h) sendHtml(req, res, 200, h); else notFound(res); return true; }
   return false;

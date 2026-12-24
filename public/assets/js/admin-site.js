@@ -49,22 +49,71 @@
   });
 
   /* ================= products ================= */
+  var SZ = ['S', 'M', 'L', 'XL', 'XXL'];
+  /** Existing per-size numbers, or (older shirts) the single total split evenly so nothing is lost on first save. */
+  function sizeValues(p, sizes) {
+    var out = {};
+    if (p.sizeStock) { sizes.forEach(function (z) { out[z] = p.sizeStock[z] || 0; }); return out; }
+    var total = p.stock == null ? 10 * sizes.length : p.stock, base = Math.floor(total / sizes.length), rest = total - base * sizes.length;
+    sizes.forEach(function (z, i) { out[z] = base + (i === 0 ? rest : 0); });
+    return out;
+  }
+  function openModal(html, cls) {
+    var m = document.createElement('div'); m.className = 'modal open';
+    m.innerHTML = '<div class="modal-card ' + (cls || '') + '"><button class="btn btn-sm modal-x" type="button" aria-label="Close">✕</button>' + html + '</div>';
+    document.body.appendChild(m);
+    var close = function () { m.remove(); document.removeEventListener('keydown', esc2); };
+    var esc2 = function (e) { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', esc2);
+    m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('.modal-x') || e.target.closest('[data-close]')) close(); });
+    m.close = close; return m;
+  }
+  function stockModal(p, done) {
+    var sizes = SZ.filter(function (z) { return (p.sizes || 'S M L XL XXL').split(' ').indexOf(z) > -1; }), vals = sizeValues(p, sizes);
+    var m = openModal('<h3>Update stock</h3><p class="muted" style="margin:-6px 0 14px">' + esc(p.name) + '</p><div class="ss-grid">' + sizes.map(function (z) {
+      return '<label class="ss"><span>' + z + '</span><input type="number" min="0" inputmode="numeric" data-sz="' + z + '" value="' + vals[z] + '" aria-label="Stock for size ' + z + '"></label>'; }).join('') +
+      '</div><p class="help" style="margin-top:10px">Total: <b id="mTot">0</b> pieces</p><div class="modal-actions"><button class="btn" type="button" data-close>Cancel</button> <button class="btn btn-primary" type="button" id="mSave">Save stock</button></div>');
+    var tot = function () { $('#mTot', m).textContent = $$('[data-sz]', m).reduce(function (a, i) { return a + (parseInt(i.value, 10) || 0); }, 0); };
+    m.addEventListener('input', tot); tot();
+    $('#mSave', m).onclick = function () {
+      var map = {}; $$('[data-sz]', m).forEach(function (i) { map[i.dataset.sz] = parseInt(i.value, 10) || 0; });
+      busy($('#mSave', m), api('/products/' + encodeURIComponent(p.id), 'PATCH', { sizeStock: map }), 'Stock updated').then(function () { m.close(); done(); }, function () {});
+    };
+  }
+  function previewModal(pid, url, opts) {
+    opts = opts || {};
+    var m = openModal('<h3>' + (opts.title || 'Preview') + '</h3><div class="pv-bar"><div class="seg" role="tablist"><button type="button" class="on" data-w="390">Phone</button><button type="button" data-w="1100">Computer</button></div>' +
+      '<a class="btn btn-sm" target="_blank" rel="noopener" href="' + esc(url) + '">Open in new tab</a></div>' +
+      '<div class="pv-stage"><div class="pv-frame" id="pvFrame"><iframe title="Product preview" src="' + esc(url) + '"></iframe></div></div>' +
+      '<div class="modal-actions">' + (opts.more || '') + '<button class="btn btn-primary" type="button" data-close>' + (opts.closeLabel || 'Close') + '</button></div>', 'pv-card');
+    m.addEventListener('click', function (e) {
+      var w = e.target.closest('[data-w]'); if (!w) return;
+      $$('[data-w]', m).forEach(function (x) { x.classList.toggle('on', x === w); });
+      $('#pvFrame', m).style.maxWidth = w.dataset.w + 'px';
+    });
+    return m;
+  }
+  var previewUrl = function (p) { return p.active && p.url && !/^product\//.test(p.url) ? '/' + p.url : '/product/' + p.id + '?preview=1'; };
+
   function productsPage() {
-    var st = { q: '', col: '', status: '' };
+    var st = { q: '', col: '', status: '' }, byId = {};
     function load() {
       var u = '/products?q=' + encodeURIComponent(st.q) + '&col=' + encodeURIComponent(st.col) + '&status=' + st.status;
       api(u).then(function (d) {
-        var tb = $('#prodRows');
+        var tb = $('#prodRows'); byId = {};
         $('#colSel').innerHTML = '<option value="">All collections</option>' + d.collections.map(function (c) { return '<option value="' + esc(c.slug) + '"' + (c.slug === st.col ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
         $('#prodCount').textContent = d.rows.length;
         tb.innerHTML = d.rows.length ? d.rows.map(function (p) {
+          byId[p.id] = p;
+          var sizes = SZ.filter(function (z) { return (p.sizes || 'S M L XL XXL').split(' ').indexOf(z) > -1; }), vals = sizeValues(p, sizes);
           var low = p.stock <= 0 ? badge('b-bad', 'Sold out') : p.stock <= 10 ? badge('b-warn', 'Low stock') : '';
+          var chips = sizes.map(function (z) { return '<span class="sz-chip' + (vals[z] <= 0 ? ' zero' : '') + '">' + z + ' <b>' + vals[z] + '</b></span>'; }).join('');
           return '<tr><td class="first" data-label="Product"><a class="name" href="product-edit.html?id=' + encodeURIComponent(p.id) + '">' + esc(p.name) + '</a><br><small class="muted">' + esc(p.sku || p.id) + '</small></td>' +
             '<td data-label="Collection">' + esc(p.collection || '—') + '</td>' +
             '<td data-label="Price">' + (p.sale_price ? tk(p.sale_price) + ' <s class="muted">' + tk(p.price) + '</s>' : tk(p.price)) + '</td>' +
-            '<td data-label="Stock"><input type="number" min="0" value="' + p.stock + '" data-stock="' + esc(p.id) + '" style="width:84px" aria-label="Stock for ' + esc(p.name) + '"> ' + low + '</td>' +
+            '<td data-label="Stock"><b>' + p.stock + '</b> in total ' + low + '<div class="sz-chips">' + chips + '</div><button class="btn btn-sm" type="button" data-stk="' + esc(p.id) + '">Update stock</button></td>' +
             '<td data-label="Status">' + (p.active ? badge('b-ok', 'Published') : badge('b-mute', 'Draft')) + '</td>' +
-            '<td data-label=""><a class="btn btn-sm" href="product-edit.html?id=' + encodeURIComponent(p.id) + '">Edit</a> <button class="btn btn-sm" type="button" data-tg="' + esc(p.id) + '" data-on="' + (p.active ? 1 : 0) + '">' + (p.active ? 'Hide' : 'Publish') + '</button></td></tr>';
+            '<td data-label=""><a class="btn btn-sm" href="product-edit.html?id=' + encodeURIComponent(p.id) + '">Edit</a> <button class="btn btn-sm" type="button" data-pv="' + esc(p.id) + '">Preview</button> <button class="btn btn-sm" type="button" data-tg="' + esc(p.id) + '" data-on="' + (p.active ? 1 : 0) + '">' + (p.active ? 'Hide' : 'Publish') + '</button></td></tr>';
         }).join('') : '<tr><td colspan="6" class="muted">No shirts found.</td></tr>';
       }, fail);
     }
@@ -76,51 +125,117 @@
     $('#pq').oninput = debounce(function (e) { st.q = e.target.value.trim(); load(); }, 250);
     $('#colSel').onchange = function (e) { st.col = e.target.value; load(); };
     $('#stSel').onchange = function (e) { st.status = e.target.value; load(); };
-    app.addEventListener('change', function (e) {
-      var i = e.target.closest('[data-stock]'); if (!i) return;
-      api('/products/' + encodeURIComponent(i.dataset.stock), 'PATCH', { stock: i.value }).then(function () { toast('Stock updated'); load(); }, fail);
-    });
     app.addEventListener('click', function (e) {
+      var k = e.target.closest('[data-stk]'); if (k) { stockModal(byId[k.dataset.stk], load); return; }
+      var pv = e.target.closest('[data-pv]'); if (pv) { var p = byId[pv.dataset.pv]; previewModal(p.id, previewUrl(p), { title: 'Preview — ' + p.name }); return; }
       var b = e.target.closest('[data-tg]'); if (!b) return;
       api('/products/' + encodeURIComponent(b.dataset.tg), 'PATCH', { active: b.dataset.on !== '1' }).then(function () { toast(b.dataset.on === '1' ? 'Hidden from the shop' : 'Published'); load(); }, fail);
     });
     load();
   }
 
+  /** Shrink a gallery photo in the browser (max 1400px, JPEG) so it uploads fast and stays small in the database. */
+  function shrink(file) {
+    return new Promise(function (resolve, reject) {
+      if (!/^image\/(jpeg|png|webp|gif|heic|heif|avif|bmp)$/i.test(file.type) && !/\.(jpe?g|png|webp|gif|heic|heif|avif|bmp)$/i.test(file.name)) return reject(new Error('Please choose a photo (JPG, PNG or WebP).'));
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var max = 1400, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+        var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        var q = 0.84, out = c.toDataURL('image/jpeg', q);
+        while (out.length > 1250000 && q > 0.4) { q -= 0.12; out = c.toDataURL('image/jpeg', q); }
+        if (out.length > 1450000) return reject(new Error('That photo is too large. Please choose a smaller one.'));
+        resolve(out);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('Could not read that photo. Try a JPG or PNG.')); };
+      img.src = url;
+    });
+  }
+  function uploadPhoto(file) { return shrink(file).then(function (d) { return api('/upload', 'POST', { dataUrl: d }); }).then(function (r) { return r.url; }); }
+
   function productForm() {
     var id = qs.get('id');
     var ready = id ? api('/products/' + encodeURIComponent(id)) : api('/collections').then(function (d) { return { product: {}, collections: d.rows }; });
     ready.then(function (d) {
-      var p = d.product, isNew = !id, sizes = (p.sizes || 'S M L XL XXL').split(' ');
+      var p = d.product, isNew = !id, sizes = (p.sizes || 'S M L XL XXL').split(' '), vals = sizeValues(isNew ? { stock: 50 } : p, SZ);
+      if (isNew) SZ.forEach(function (z) { vals[z] = 10; });
       app.innerHTML = head(isNew ? 'Add product' : 'Edit product', isNew ? 'Create a new shirt for your shop.' : (p.name || ''),
-        '<a class="btn" href="products.html">Back to products</a>' + (!isNew ? ' <a class="btn" target="_blank" rel="noopener" href="/' + esc(p.url) + '">View on shop</a>' : '')) +
+        '<a class="btn" href="products.html">Back to products</a>' + (!isNew ? ' <button class="btn" type="button" id="pvBtn">Preview</button>' : '')) +
         '<div class="cols-2-1"><section class="card"><h2>Details</h2>' +
         field('f_name', 'Name', p.name, { max: 120 }) +
         '<div class="form-row">' + field('f_sku', 'SKU', p.sku, { max: 40, ph: 'e.g. VL-DN-010' }) +
         '<div class="field"><label for="f_col">Collection</label><select id="f_col"><option value="">None</option>' + d.collections.map(function (c) { return '<option value="' + esc(c.slug) + '"' + (c.slug === p.collection ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></div></div>' +
-        field('f_desc', 'Description', p.description, { textarea: 1, rows: 5, max: 4000 }) +
+        field('f_desc', 'Description', p.description, { textarea: 1, rows: 6, max: 4000, ph: 'Soft cotton shirt for everyday wear.\nFabric: Cotton blend\nFit: Regular fit\nSleeve: Full sleeve' }, 'Write a short intro, then put details on their own lines like “Fabric: Cotton blend” or “Fit: Regular fit”. Customers see those lines in a neat Details table on the product page.') +
         '<div class="form-row">' + field('f_colors', 'Colours', p.colors, { max: 300, ph: 'Indigo, Light Wash' }, 'Separate with commas. Leave empty if there is one colour.') + '</div>' +
-        '<div class="field"><label>Sizes available</label><div style="display:flex;gap:16px;flex-wrap:wrap">' + ['S', 'M', 'L', 'XL', 'XXL'].map(function (s) { return '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="sz" value="' + s + '"' + (sizes.indexOf(s) > -1 ? ' checked' : '') + '> ' + s + '</label>'; }).join('') + '</div></div>' +
-        '</section><section class="card"><h2>Price &amp; stock</h2>' +
+        '<div class="field"><label>Sizes available</label><div style="display:flex;gap:16px;flex-wrap:wrap">' + SZ.map(function (s) { return '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="sz" value="' + s + '"' + (sizes.indexOf(s) > -1 ? ' checked' : '') + '> ' + s + '</label>'; }).join('') + '</div></div>' +
+        '<div class="field"><label>Stock for each size</label><div class="ss-grid" id="ssGrid">' + SZ.map(function (z) {
+          return '<label class="ss" data-for="' + z + '"' + (sizes.indexOf(z) > -1 ? '' : ' hidden') + '><span>' + z + '</span><input type="number" min="0" inputmode="numeric" id="ss_' + z + '" value="' + vals[z] + '" aria-label="Stock for size ' + z + '"></label>'; }).join('') +
+          '</div><p class="help">Total: <b id="ssTotal">0</b> pieces. Each size sells out on its own — customers can’t order a size that has 0.' + (!isNew && !p.sizeStock ? ' (Your old total was split evenly across the sizes — adjust as needed.)' : '') + '</p></div>' +
+        '</section><section class="card"><h2>Price</h2>' +
         field('f_price', 'Price (৳)', p.price, { type: 'number', min: 1 }) + field('f_sale', 'Sale price (৳)', p.sale_price, { type: 'number', min: 1 }, 'Optional. Must be lower than the price.') +
-        field('f_stock', 'Stock (pieces)', p.stock == null ? 20 : p.stock, { type: 'number', min: 0 }) +
-        '<h2 style="margin-top:18px">Images</h2>' +
-        field('f_img', 'Main image address', p.image, { max: 500, ph: 'https://…/shirt.jpg or assets/img/products/x.svg' }, 'Paste a link to the picture. Upload it to any image host (or add it to the assets/img folder and push to GitHub).') +
-        '<img id="imgPrev" alt="" style="max-width:140px;border-radius:8px;margin-bottom:12px;' + (p.image ? '' : 'display:none') + '" src="' + esc(p.image || '') + '">' +
-        field('f_imgs', 'More images (one address per line)', p.extra_images, { textarea: 1, rows: 3 }) +
+        '<h2 style="margin-top:18px">Photos</h2>' +
+        '<div class="field"><label>Main photo</label><div class="up-main"><img id="imgPrev" alt="" src="' + esc(p.image || 'assets/img/placeholder.svg') + '"><div><button class="btn" type="button" id="pickMain">Choose from gallery</button><input type="file" id="fileMain" accept="image/*" hidden><p class="help" id="mainMsg">Pick a photo from your phone or computer. It is resized automatically.</p></div></div></div>' +
+        '<div class="field"><label>More photos</label><div class="thumbs-admin" id="extraThumbs"></div><button class="btn" type="button" id="pickMore">Add photos</button><input type="file" id="fileMore" accept="image/*" multiple hidden></div>' +
+        '<details class="field"><summary class="muted" style="cursor:pointer">Or paste image links instead</summary>' + field('f_img', 'Main image address', p.image, { max: 500, ph: 'https://…/shirt.jpg' }) + field('f_imgs', 'More images (one address per line)', p.extra_images, { textarea: 1, rows: 3 }) + '</details>' +
         '<h2 style="margin-top:18px">Visibility</h2><div class="field"><select id="f_active" aria-label="Status"><option value="1"' + (p.active !== 0 ? ' selected' : '') + '>Published (visible in shop)</option><option value="0"' + (p.active === 0 ? ' selected' : '') + '>Draft (hidden)</option></select></div>' +
         saveBtn('save', isNew ? 'Create product' : 'Save changes') + (!isNew ? ' <button class="btn btn-danger" type="button" id="del">Delete</button>' : '') + '</section></div>';
-      $('#f_img').oninput = function (e) { var i = $('#imgPrev'); i.src = e.target.value; i.style.display = e.target.value ? '' : 'none'; };
+
+      /* stock per size */
+      var total = function () { $('#ssTotal').textContent = $$('input[name=sz]').filter(function (c) { return c.checked; }).reduce(function (a, c) { return a + (parseInt($('#ss_' + c.value).value, 10) || 0); }, 0); };
+      $$('input[name=sz]').forEach(function (c) { c.onchange = function () { $('#ssGrid [data-for=' + c.value + ']').hidden = !c.checked; total(); }; });
+      $('#ssGrid').addEventListener('input', total); total();
+
+      /* photos from the gallery */
+      var imgs = $('#f_imgs');
+      function thumbs() {
+        var list = imgs.value.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+        $('#extraThumbs').innerHTML = list.map(function (u, i) { return '<div class="th"><img alt="" src="' + esc(u) + '"><button type="button" class="th-x" data-rm="' + i + '" aria-label="Remove photo">✕</button></div>'; }).join('') || '<p class="help" style="margin:0 0 8px">No extra photos yet.</p>';
+      }
+      $('#extraThumbs').onclick = function (e) {
+        var b = e.target.closest('[data-rm]'); if (!b) return;
+        var list = imgs.value.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean); list.splice(+b.dataset.rm, 1); imgs.value = list.join('\n'); thumbs();
+      };
+      thumbs(); imgs.oninput = thumbs;
+      $('#f_img').oninput = function (e) { $('#imgPrev').src = e.target.value || 'assets/img/placeholder.svg'; };
+      $('#pickMain').onclick = function () { $('#fileMain').click(); };
+      $('#fileMain').onchange = function (e) {
+        var f = e.target.files[0]; if (!f) return; var btn = $('#pickMain'); btn.disabled = true; btn.textContent = 'Uploading…';
+        uploadPhoto(f).then(function (u) { $('#f_img').value = u; $('#imgPrev').src = u; toast('Photo added'); }, fail).then(function () { btn.disabled = false; btn.textContent = 'Choose from gallery'; e.target.value = ''; });
+      };
+      $('#pickMore').onclick = function () { $('#fileMore').click(); };
+      $('#fileMore').onchange = function (e) {
+        var files = Array.prototype.slice.call(e.target.files); if (!files.length) return; var btn = $('#pickMore'); btn.disabled = true; var n = 0;
+        (function next() {
+          if (!files.length) { btn.disabled = false; btn.textContent = 'Add photos'; e.target.value = ''; return; }
+          btn.textContent = 'Uploading… (' + (++n) + ')';
+          uploadPhoto(files.shift()).then(function (u) { imgs.value = (imgs.value.trim() ? imgs.value.trim() + '\n' : '') + u; thumbs(); }, fail).then(next);
+        })();
+      };
+
+      var cur = { id: id, active: p.active !== 0, url: p.url, name: p.name };
       $('#save').onclick = function () {
+        var chosen = $$('input[name=sz]').filter(function (c) { return c.checked; }).map(function (c) { return c.value; }), ss = {};
+        chosen.forEach(function (z) { ss[z] = parseInt($('#ss_' + z).value, 10) || 0; });
         var body = { name: v('f_name'), sku: v('f_sku'), collection: v('f_col'), description: v('f_desc'), colors: v('f_colors'), price: v('f_price'), salePrice: v('f_sale'),
-          stock: v('f_stock'), image: v('f_img'), extraImages: $('#f_imgs').value, active: v('f_active') === '1',
-          sizes: $$('input[name=sz]').filter(function (c) { return c.checked; }).map(function (c) { return c.value; }) };
-        busy($('#save'), isNew ? api('/products', 'POST', body) : api('/products/' + encodeURIComponent(id), 'PUT', body), isNew ? 'Product created' : 'Saved').then(function () { if (isNew) setTimeout(function () { location.href = 'products.html'; }, 600); }, function () {});
+          sizeStock: ss, image: v('f_img'), extraImages: imgs.value, active: v('f_active') === '1', sizes: chosen };
+        busy($('#save'), isNew ? api('/products', 'POST', body) : api('/products/' + encodeURIComponent(id), 'PUT', body), isNew ? 'Product created' : 'Saved').then(function (r) {
+          var pid = isNew ? r.id : id;
+          cur = { id: pid, active: body.active, url: isNew ? 'product/' + pid : p.url, name: body.name };
+          if (isNew) {
+            previewModal(pid, previewUrl(cur), { title: 'Product created — preview', closeLabel: 'Done', more: '<a class="btn" href="product-new.html">Add another</a> <a class="btn" href="products.html">All products</a>' })
+              .addEventListener('click', function (e) { if (e.target.closest('[data-close]') || e.target.classList.contains('modal') || e.target.closest('.modal-x')) location.href = 'products.html'; });
+          } else previewModal(pid, previewUrl(cur), { title: 'Saved — preview' });
+        }, function () {});
       };
-      if (!isNew) $('#del').onclick = function () {
-        if (!confirm('Delete this shirt permanently?')) return;
-        api('/products/' + encodeURIComponent(id), 'DELETE').then(function () { location.href = 'products.html'; }, fail);
-      };
+      if (!isNew) {
+        $('#pvBtn').onclick = function () { previewModal(cur.id, previewUrl(cur), { title: 'Preview — ' + (cur.name || '') }); };
+        $('#del').onclick = function () {
+          if (!confirm('Delete this shirt permanently?')) return;
+          api('/products/' + encodeURIComponent(id), 'DELETE').then(function () { location.href = 'products.html'; }, fail);
+        };
+      }
     }, fail);
   }
 

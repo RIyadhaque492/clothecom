@@ -1,5 +1,6 @@
 /* বাংলা অনুবাদ — shop. Add or fix a line: "English text": "বাংলা". Texts not listed stay in English. */
 window.VUI_DICT = {
+  'Designed for what comes next': 'আগামীর জন্য তৈরি', 'Crisp formals that stay crisp': 'সবসময় ফিটফাট ফরমাল', 'Up to 17% off on selected shirts': 'বাছাই করা শার্টে ১৭% পর্যন্ত ছাড়', 'All': 'সব', 'View more': 'আরও দেখুন', 'No shirts in this style yet.': 'এই স্টাইলে এখনো কোনো শার্ট নেই।', 'New season shirts are here': 'নতুন মৌসুমের শার্ট এসে গেছে', 'Fresh fabrics, sharper fits. Pick a style and make your look more charming.': 'নতুন কাপড়, আরও ভালো ফিট। একটি স্টাইল বেছে নিন, লুক করুন আরও আকর্ষণীয়।',
   'Skip to content': 'মূল অংশে যান',
   'Free delivery on orders over ৳3,000 ·': '৳3,000-এর বেশি অর্ডারে ফ্রি ডেলিভারি ·',
   'Shop the offers': 'অফার দেখুন',
@@ -10,6 +11,8 @@ window.VUI_DICT = {
   'Search shirts — oxford, linen, check…': 'শার্ট খুঁজুন — অক্সফোর্ড, লিনেন, চেক…', 'Search shirts': 'শার্ট খুঁজুন',
   'Winter Edit 2026': 'উইন্টার এডিট ২০২৬', 'Men’s shirts, made right.': 'পুরুষদের শার্ট, নিখুঁতভাবে তৈরি।',
   'Textured oxford, washed denim and rich checks — layer-ready shirts with a fit that actually fits.': 'টেক্সচারড অক্সফোর্ড, ওয়াশড ডেনিম আর রিচ চেক — ঠিকঠাক ফিটের লেয়ারিং শার্ট।',
+  'Shirts': 'শার্ট',
+  'Cash on delivery · Free delivery over ৳3,000': 'ক্যাশ অন ডেলিভারি · ৳৩,০০০-এর উপরে ফ্রি ডেলিভারি',
   'Shop new arrivals': 'নতুন শার্ট দেখুন', 'Oxford shirts': 'অক্সফোর্ড শার্ট',
   'Office-ready': 'অফিসের জন্য তৈরি', 'Crisp formals that stay crisp.': 'যে ফর্মাল সারাদিন পরিপাটি থাকে।',
   'Easy-care cotton in navy, sky and black — from morning meetings to evening dinners.': 'নেভি, স্কাই ও কালো রঙের সহজে যত্নযোগ্য সুতি — সকালের মিটিং থেকে রাতের ডিনার পর্যন্ত।',

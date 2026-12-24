@@ -5,7 +5,29 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 CREATE TABLE IF NOT EXISTS products (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, collection TEXT, price INTEGER NOT NULL, sale_price INTEGER,
-  image TEXT, url TEXT, stock INTEGER NOT NULL DEFAULT 100, active INTEGER NOT NULL DEFAULT 1
+  image TEXT, url TEXT, stock INTEGER NOT NULL DEFAULT 100, active INTEGER NOT NULL DEFAULT 1,
+  description TEXT, sizes TEXT, colors TEXT, extra_images TEXT, sku TEXT, created_at BIGINT
+);
+
+-- stock per size (when a product has rows here, these numbers are the real stock; products.stock is their total)
+CREATE TABLE IF NOT EXISTS product_sizes (
+  product_id TEXT NOT NULL, size TEXT NOT NULL, stock INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (product_id, size)
+);
+-- photos uploaded from the admin (base64, already shrunk in the browser); served at /media/<id>
+CREATE TABLE IF NOT EXISTS images (
+  id TEXT PRIMARY KEY, mime TEXT NOT NULL, data TEXT NOT NULL, bytes INTEGER NOT NULL, created_at BIGINT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS collections (
+  slug TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, seo_title TEXT, meta_description TEXT,
+  sort INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS pages (
+  slug TEXT PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL DEFAULT '', seo_title TEXT, meta_description TEXT,
+  focus_keyword TEXT, status TEXT NOT NULL DEFAULT 'draft', updated_at BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS redirects (
+  id BIGSERIAL PRIMARY KEY, from_path TEXT UNIQUE NOT NULL, to_path TEXT NOT NULL, code INTEGER NOT NULL DEFAULT 301
 );
 
 CREATE TABLE IF NOT EXISTS admins (
