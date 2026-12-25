@@ -103,6 +103,7 @@ function productMain(p, settings, sizeStock, draft, related) {
   const thumbs = imgs.length > 1 ? imgs.map((u, i) => `<button class="thumb${i ? '' : ' on'}" type="button" data-src="${esc(u)}" aria-label="View image ${i + 1}"><img src="${esc(u)}" alt="" width="88" height="110"></button>`).join('') : '';
   const col = p.collection ? `<a href="collection-${esc(p.collection)}.html">${esc(p.collection_name || p.collection)}</a> / ` : '';
   const { paras, specs } = splitDescription(p.description);
+  const descLines = String(p.description || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
   const rows = [...specs];
   if (!rows.some(([k]) => /^size/i.test(k))) rows.push(['Sizes', sizes.join(', ')]);
   if (colors.length && !rows.some(([k]) => /^colou?r/i.test(k))) rows.push(['Colours', colors.join(', ')]);
@@ -130,7 +131,7 @@ function productMain(p, settings, sizeStock, draft, related) {
       </form>
       ${PERKS}
       <div class="acc">
-        <details open><summary>Details</summary><div class="acc-body"><table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table></div></details>
+        <details open><summary>Description</summary><div class="acc-body">${descLines.length ? descLines.map((x) => `<p>${esc(x)}</p>`).join('') : `<table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>`}</div></details>
         <details><summary>Care</summary><div class="acc-body">${esc(settings.care_text || DEFAULT_CARE)}</div></details>
         <details><summary>Delivery &amp; exchange</summary><div class="acc-body">${esc(settings.delivery_estimate || 'Dhaka 1–3 working days, outside Dhaka 3–5 days')}. Exchange within ${esc(settings.return_days || '7')} days of delivery — see <a class="link" href="delivery-returns.html">delivery &amp; returns</a>.</div></details>
       </div>

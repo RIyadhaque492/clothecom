@@ -464,3 +464,11 @@ input[type=range]{min-height:28px}
 .pdp-info .buy-row .btn-accent{background:var(--lime);color:#111;border-color:var(--lime)}
 .pdp-info .buy-row .btn-accent:hover{background:#111;color:#fff;border-color:#111}
 .announce{padding-right:44px}
+
+/* v6.3 — friend's feedback: stars on cards, black "shop best sellers" button, description text */
+.card .meta{display:flex;font-size:12.5px;margin:2px 0 4px;gap:6px}
+.card .meta .stars{color:#e0a100;letter-spacing:1px}
+.sec-head>a{display:inline-flex;align-items:center;gap:8px;padding:13px 26px;border-radius:999px;background:#111;color:#fff;border:1.5px solid #111;font-size:15px;font-weight:600;letter-spacing:0;text-transform:none;text-decoration:none;transition:background .2s,color .2s,transform .2s}
+.sec-head>a:hover{background:var(--lime);border-color:var(--lime);color:#111;transform:translateY(-1px)}
+:root[data-theme=dark] .sec-head>a{background:var(--lime);border-color:var(--lime);color:#111}
+.acc .acc-body p{margin:0 0 10px}

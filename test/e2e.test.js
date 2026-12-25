@@ -368,12 +368,12 @@ test('admin products: gallery upload, stock per size, draft preview, home + shop
   // the page of an admin product is as complete as the old shirts: size guide, stock line, details table, care, reviews, more shirts, sticky bar
   assert.match(pdp, /data-open-modal="size">Size guide</); assert.match(pdp, /id="modal-size"/);
   assert.match(pdp, /In stock — ships in 24 hours|Only \d+ left/); assert.match(pdp, /class="pdp-perks"/);
-  assert.match(pdp, /<summary>Details<\/summary>[\s\S]*?<td>Sizes<\/td><td>M, L, XL<\/td>/); assert.match(pdp, /<summary>Care<\/summary>/);
+  assert.match(pdp, /<summary>Description<\/summary>[\s\S]*?<td>Sizes<\/td><td>M, L, XL<\/td>/); /* no description → spec table fallback */ assert.match(pdp, /<summary>Care<\/summary>/);
   assert.match(pdp, /<h2[^>]*>Reviews<\/h2>/); assert.match(pdp, /You may also like/); assert.match(pdp, /class="sticky-buy"/);
   // "Fabric: …" lines in the description become table rows
   const d2 = (await a.call('POST', '/api/admin/products', { name: 'Spec Shirt', price: 1200, sizes: ['M'], sizeStock: { M: 3 }, description: 'Soft everyday shirt.\nFabric: Cotton Blend\nGSM: 150-160' })).json.id;
   const pdp2 = await (await fetch(base + '/product/' + d2)).text();
-  assert.match(pdp2, /<p>Soft everyday shirt\.<\/p>/); assert.match(pdp2, /<td>Fabric<\/td><td>Cotton Blend<\/td>/); assert.match(pdp2, /<td>GSM<\/td><td>150-160<\/td>/); assert.ok(!pdp2.includes('<p>Fabric:'));
+  assert.match(pdp2, /<p>Soft everyday shirt\.<\/p>/); assert.match(pdp2, /<summary>Description<\/summary><div class="acc-body"><p>Soft everyday shirt\.<\/p><p>Fabric: Cotton Blend<\/p><p>GSM: 150-160<\/p>/); assert.ok(!pdp2.includes('<td>Fabric</td>'));
   await a.call('DELETE', '/api/admin/products/' + d2);
 
   // --- draft: hidden from customers, previewable by the signed-in admin only
