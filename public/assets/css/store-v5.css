@@ -478,3 +478,25 @@ input[type=range]{min-height:28px}
 
 /* v6.5 */
 @media (max-width:1024px){.tools [data-search]{display:none}}
+
+/* v6.6 — client palette: buttons #3B342D, page background #FAF7F0, beige #CDBA9E */
+:root{--lime:#cdba9e;--lime-d:#bda688;--accent-2:#cdba9e;--gold:#cdba9e;--btn:#3b342d;--page:#faf7f0;--cream:#f3eee2;--sand:#ebe4d4;--line:#e6dfce;--navy:#3b342d}
+:root[data-theme=dark]{--navy:#000;--lime:#cdba9e}
+:root:not([data-theme=dark]) body{background:var(--page)}
+:root:not([data-theme=dark]) .header,:root:not([data-theme=dark]) .btm{background:var(--page)}
+:root:not([data-theme=dark]) .nav{background:var(--page)}
+:root:not([data-theme=dark]) .header{border-bottom-color:#e9e2d2}
+:root:not([data-theme=dark]) .btm{border-top-color:#e9e2d2}
+:root:not([data-theme=dark]) .btm .btm-home i{border-color:var(--page)}
+:root:not([data-theme=dark]) .btn-accent,:root:not([data-theme=dark]) .btn-dark,:root:not([data-theme=dark]) .sec-head>a,:root:not([data-theme=dark]) .tab-pill.on,:root:not([data-theme=dark]) .tab-pill.active,:root:not([data-theme=dark]) .tag-new,:root:not([data-theme=dark]) .btn-outline:hover{background:var(--btn);border-color:var(--btn);color:#fff}
+:root:not([data-theme=dark]) .btn-accent:hover,:root:not([data-theme=dark]) .btn-dark:hover,:root:not([data-theme=dark]) .sec-head>a:hover{background:var(--lime);border-color:var(--lime);color:#3b342d}
+:root:not([data-theme=dark]) .bg-navy .btn-accent,:root:not([data-theme=dark]) .promo .btn-accent,:root:not([data-theme=dark]) .footer .btn-accent{background:var(--lime);border-color:var(--lime);color:#3b342d}
+:root:not([data-theme=dark]) .pdp-info .buy-row .btn-accent{background:var(--lime);border-color:var(--lime);color:#3b342d}
+:root:not([data-theme=dark]) .pdp-info .buy-row .btn-accent:hover{background:var(--btn);border-color:var(--btn);color:#fff}
+.page-head h1{font-size:clamp(40px,9vw,68px)!important;font-weight:600;letter-spacing:-.02em}
+.pdp-info h1{font-size:clamp(30px,6vw,44px)}
+@media (max-width:1024px){
+  .header-row{position:relative}
+  .header .tools{position:absolute;left:0;top:50%;translate:0 -50%;grid-column:auto;display:flex}
+  .header-row .container,.header-row{min-height:64px}
+}
