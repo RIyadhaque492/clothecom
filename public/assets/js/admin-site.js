@@ -176,7 +176,7 @@
         '</section><section class="card"><h2>Price</h2>' +
         field('f_price', 'Price (৳)', p.price, { type: 'number', min: 1 }) + field('f_sale', 'Sale price (৳)', p.sale_price, { type: 'number', min: 1 }, 'Optional. Must be lower than the price.') +
         '<h2 style="margin-top:18px">Photos</h2>' +
-        '<div class="field"><label>Main photo</label><div class="up-main"><img id="imgPrev" alt="" src="' + esc(p.image || 'assets/img/placeholder.svg') + '"><div><button class="btn" type="button" id="pickMain">Choose from gallery</button><input type="file" id="fileMain" accept="image/*" hidden><p class="help" id="mainMsg">Pick a photo from your phone or computer. It is resized automatically.</p></div></div></div>' +
+        '<div class="field"><label>Main photo</label><div class="up-main"><img id="imgPrev" alt="" src="' + esc(p.image || '/assets/img/placeholder.svg') + '"><div><button class="btn" type="button" id="pickMain">Choose from gallery</button><input type="file" id="fileMain" accept="image/*" hidden><p class="help" id="mainMsg">Pick a photo from your phone or computer. It is resized automatically.</p></div></div></div>' +
         '<div class="field"><label>More photos</label><div class="thumbs-admin" id="extraThumbs"></div><button class="btn" type="button" id="pickMore">Add photos</button><input type="file" id="fileMore" accept="image/*" multiple hidden></div>' +
         '<details class="field"><summary class="muted" style="cursor:pointer">Or paste image links instead</summary>' + field('f_img', 'Main image address', p.image, { max: 500, ph: 'https://…/shirt.jpg' }) + field('f_imgs', 'More images (one address per line)', p.extra_images, { textarea: 1, rows: 3 }) + '</details>' +
         '<h2 style="margin-top:18px">Visibility</h2><div class="field"><select id="f_active" aria-label="Status"><option value="1"' + (p.active !== 0 ? ' selected' : '') + '>Published (visible in shop)</option><option value="0"' + (p.active === 0 ? ' selected' : '') + '>Draft (hidden)</option></select></div>' +
@@ -198,7 +198,7 @@
         var list = imgs.value.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean); list.splice(+b.dataset.rm, 1); imgs.value = list.join('\n'); thumbs();
       };
       thumbs(); imgs.oninput = thumbs;
-      $('#f_img').oninput = function (e) { $('#imgPrev').src = e.target.value || 'assets/img/placeholder.svg'; };
+      $('#f_img').oninput = function (e) { $('#imgPrev').src = e.target.value || '/assets/img/placeholder.svg'; };
       $('#pickMain').onclick = function () { $('#fileMain').click(); };
       $('#fileMain').onchange = function (e) {
         var f = e.target.files[0]; if (!f) return; var btn = $('#pickMain'); btn.disabled = true; btn.textContent = 'Uploading…';
