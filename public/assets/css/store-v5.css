@@ -500,3 +500,18 @@ input[type=range]{min-height:28px}
   .header .tools{position:absolute;left:0;top:50%;translate:0 -50%;grid-column:auto;display:flex}
   .header-row .container,.header-row{min-height:64px}
 }
+/* v6.7 mobile banners: picture only, swipe */
+@media (max-width:760px){.bn-txt{display:none}.bn::after{display:none}}
+/* v6.8 colour combination from client's phone: dark-brown strips, beige bottom bar */
+:root:not([data-theme=dark]) .marquee-top{background:#3b342d;color:#fff;border-bottom-color:#3b342d}
+:root:not([data-theme=dark]) .marquee-top *{color:#fff}
+:root:not([data-theme=dark]) .announce,:root:not([data-theme=dark]) body.home .announce{background:#3b342d;color:#fff}
+:root:not([data-theme=dark]) .announce a,:root:not([data-theme=dark]) body.home .announce a{color:#e6d6bd}
+@media (max-width:900px){
+  :root:not([data-theme=dark]) .btm{background:#d8c3a3;border-top-color:#d8c3a3}
+  :root:not([data-theme=dark]) .btm a,:root:not([data-theme=dark]) .btm button,:root:not([data-theme=dark]) .btm .btm-home span{color:#3b342d}
+  :root:not([data-theme=dark]) .btm .btm-home i{background:#3b342d;color:#fff;border-color:#faf7f0}
+}
+/* v6.9 client palette: header Soft Ivory, bottom nav Warm Sand, top banner Deep Espresso */
+:root:not([data-theme=dark]) .header,:root:not([data-theme=dark]) .nav{background:#f7f4ec}
+:root:not([data-theme=dark]) .btm .btm-home i{border-color:#f7f4ec}
