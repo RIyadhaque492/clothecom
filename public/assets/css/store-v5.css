@@ -445,7 +445,7 @@ body.home .announce{background:#111;color:#fff}
   .bn-arrow{position:absolute;top:50%;translate:0 -50%;z-index:3;width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.85);color:#111;font-size:22px;cursor:pointer;display:grid;place-items:center}
   .bn-arrow.p{left:22px}.bn-arrow.n{right:22px}
 }
-@media (max-width:900px){.bn-dots,.bn-arrow{display:none}.bn.has-wide .bn-d{display:none}}
+@media (max-width:900px){.bn-arrow{display:none}.bn-sec .wrap{position:relative}.bn-dots{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:7px;z-index:3}.bn-dots button{width:8px;height:8px;border-radius:50%;border:0;padding:0;background:rgba(255,255,255,.55)}.bn-dots button.on{background:#fff;width:22px;border-radius:5px}.bn.has-wide .bn-d{display:none}}
 
 /* v6.2 — bigger tap areas + readable wordmark on phones */
 .card-body h3 a{display:block;padding:6px 0}
@@ -472,3 +472,6 @@ input[type=range]{min-height:28px}
 .sec-head>a:hover{background:var(--lime);border-color:var(--lime);color:#111;transform:translateY(-1px)}
 :root[data-theme=dark] .sec-head>a{background:var(--lime);border-color:var(--lime);color:#111}
 .acc .acc-body p{margin:0 0 10px}
+
+/* v6.4 mobile: one big banner at a time */
+@media (max-width:760px){.bn-row{gap:0}.bn{flex:0 0 100%;aspect-ratio:4/5;scroll-snap-stop:always}.bn-txt{padding:20px 20px 40px;gap:6px}.bn-eyebrow{font-size:16px}.bn h2{font-size:26px;line-height:1.1}.bn-txt::after{content:"Shop now";align-self:flex-start;margin-top:10px;padding:10px 24px;border-radius:999px;background:#fff;color:#111;font-weight:600;font-size:14px}}
