@@ -1,12 +1,12 @@
 /* Velora v5 — "Elegance"-style look: black hero, lime accent, cream sections, big grotesque headlines, rounded cards. Loaded after store-v4.css. */
 :root{
-  --lime:#b98a68; --lime-d:#a37656; --ink:#111; --navy:#111; --navy-2:#222;
+  --lime:#d4b08f; --lime-d:#c29c7a; --ink:#111; --navy:#111; --navy-2:#222;
   --cream:#f6f5ef; --sand:#ebe9de; --line:#e3e1d4; --muted:#6a6b62;
-  --accent:#8c5e40; --accent-d:#744b31; --accent-2:#b98a68; --gold:#b98a68;
+  --accent:#a87b58; --accent-d:#91694a; --accent-2:#d4b08f; --gold:#d4b08f;
   --grad:var(--lime); --grad-navy:#111; --ring:0 0 0 4px rgba(185,138,104,.45);
   --serif:'Jost','Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
 }
-:root[data-theme=dark]{--ink:#f2f2ea;--navy:#000;--navy-2:#1b1b1b;--cream:#141412;--sand:#1c1c19;--line:#2b2b27;--muted:#a3a398;--accent:#b98a68;--accent-d:#a37656;--grad:var(--lime)}
+:root[data-theme=dark]{--ink:#f2f2ea;--navy:#000;--navy-2:#1b1b1b;--cream:#141412;--sand:#1c1c19;--line:#2b2b27;--muted:#a3a398;--accent:#d4b08f;--accent-d:#c29c7a;--grad:var(--lime)}
 ::selection{background:var(--lime);color:#111}
 :focus-visible{outline:3px solid var(--lime);outline-offset:3px}
 body{background:var(--surface,#fff);background:#fff}
@@ -319,7 +319,7 @@ body.home .announce{background:#111;color:#fff}body.home .announce a{color:var(-
 @media (prefers-reduced-motion:reduce){.bn,.bn img{transition:none}}
 
 /* ===== v6 — ARJO-style storefront: white header, tan accent, bare product cards, bottom bar ===== */
-:root{--lime:#b98a68;--lime-d:#a37656;--accent:#8c5e40;--accent-d:#744b31}
+:root{--lime:#d4b08f;--lime-d:#c29c7a;--accent:#a87b58;--accent-d:#91694a}
 :root[data-theme=dark]{--accent:#d2ab8b;--accent-d:#c19773}
 /* header: white, wordmark in the middle */
 .header{background:#fff;color:#111;border-bottom:1px solid #ececec}
@@ -475,3 +475,6 @@ input[type=range]{min-height:28px}
 
 /* v6.4 mobile: one big banner at a time */
 @media (max-width:760px){.bn-row{gap:0}.bn{flex:0 0 100%;aspect-ratio:4/5;scroll-snap-stop:always}.bn-txt{padding:20px 20px 40px;gap:6px}.bn-eyebrow{font-size:16px}.bn h2{font-size:26px;line-height:1.1}.bn-txt::after{content:"Shop now";align-self:flex-start;margin-top:10px;padding:10px 24px;border-radius:999px;background:#fff;color:#111;font-weight:600;font-size:14px}}
+
+/* v6.5 */
+@media (max-width:1024px){.tools [data-search]{display:none}}
