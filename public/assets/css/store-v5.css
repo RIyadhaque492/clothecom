@@ -515,3 +515,17 @@ input[type=range]{min-height:28px}
 /* v6.9 client palette: header Soft Ivory, bottom nav Warm Sand, top banner Deep Espresso */
 :root:not([data-theme=dark]) .header,:root:not([data-theme=dark]) .nav{background:#f7f4ec}
 :root:not([data-theme=dark]) .btm .btm-home i{border-color:#f7f4ec}
+/* v7.0 drawer legibility (light theme) */
+@media (max-width:1024px){
+  :root:not([data-theme=dark]) .nav,:root:not([data-theme=dark]) .header .nav{color:#3b342d}
+  :root:not([data-theme=dark]) .nav::before,:root:not([data-theme=dark]) .nav .nav-title,:root:not([data-theme=dark]) .nav .logo{color:#3b342d}
+  :root:not([data-theme=dark]) .header .nav a,:root:not([data-theme=dark]) .header .nav-parent{color:#3b342d;opacity:1}
+  :root:not([data-theme=dark]) .header .nav .nav-parent[aria-expanded=true]{background:#3b342d;color:#fff}
+  :root:not([data-theme=dark]) .header .nav .nav-sub a{color:#55483d;opacity:1;font-weight:500}
+  :root:not([data-theme=dark]) .header .nav .nav-sub a:hover,:root:not([data-theme=dark]) .header .nav .nav-sub a[aria-current=page]{color:#3b342d}
+  :root:not([data-theme=dark]) .header .nav .nav-sub .nav-sub-title{color:#55483d}
+  :root:not([data-theme=dark]) .header .nav .hot{color:#3b342d}
+  :root:not([data-theme=dark]) .header .nav .nav-foot{color:#55483d}
+  :root:not([data-theme=dark]) .nav .nav-sub{border-left-color:#55483d}
+}
+@media (max-width:1024px){:root:not([data-theme=dark]) .header .nav .nav-foot a{color:#fff;background:#3b342d}:root:not([data-theme=dark]) .header .nav .nav-foot span,:root:not([data-theme=dark]) .header .nav .nav-foot p{color:#55483d}}
