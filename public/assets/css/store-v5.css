@@ -529,3 +529,8 @@ input[type=range]{min-height:28px}
   :root:not([data-theme=dark]) .nav .nav-sub{border-left-color:#55483d}
 }
 @media (max-width:1024px){:root:not([data-theme=dark]) .header .nav .nav-foot a{color:#fff;background:#3b342d}:root:not([data-theme=dark]) .header .nav .nav-foot span,:root:not([data-theme=dark]) .header .nav .nav-foot p{color:#55483d}}
+/* v7.1 selected sub-item visible */
+@media (max-width:1024px){
+  :root:not([data-theme=dark]) .header .nav .nav-sub a:hover,:root:not([data-theme=dark]) .header .nav .nav-sub a:active,:root:not([data-theme=dark]) .header .nav .nav-sub a[aria-current=page],:root:not([data-theme=dark]) .header .nav .nav-sub a.active{background:#d8c3a3;color:#3b342d;font-weight:600}
+  :root:not([data-theme=dark]) .header .nav .nav-sub a[aria-current=page]::before,:root:not([data-theme=dark]) .header .nav .nav-sub a:hover::before{background:#3b342d}
+}
