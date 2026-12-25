@@ -534,3 +534,13 @@ input[type=range]{min-height:28px}
   :root:not([data-theme=dark]) .header .nav .nav-sub a:hover,:root:not([data-theme=dark]) .header .nav .nav-sub a:active,:root:not([data-theme=dark]) .header .nav .nav-sub a[aria-current=page],:root:not([data-theme=dark]) .header .nav .nav-sub a.active{background:#d8c3a3;color:#3b342d;font-weight:600}
   :root:not([data-theme=dark]) .header .nav .nav-sub a[aria-current=page]::before,:root:not([data-theme=dark]) .header .nav .nav-sub a:hover::before{background:#3b342d}
 }
+/* v7.2 */
+:root{--lime:#d8c3a3;--lime-d:#c9b08c;--accent-2:#d8c3a3;--gold:#d8c3a3}
+:root[data-theme=dark]{--lime:#d8c3a3}
+:root:not([data-theme=dark]) .marquee-top,:root:not([data-theme=dark]) .announce,:root:not([data-theme=dark]) body.home .announce{background:#2d2019;border-bottom-color:#2d2019}
+.card-img::after{background-color:#d8c3a3!important}
+:root:not([data-theme=dark]) .tag-sale{background:#d8c3a3;color:#2d2019}
+@media (max-width:1024px){
+  :root:not([data-theme=dark]) .header .nav>a:hover,:root:not([data-theme=dark]) .header .nav>a:active,:root:not([data-theme=dark]) .header .nav>a[aria-current=page],:root:not([data-theme=dark]) .header .nav>a.active{background:#3b342d;color:#fff}
+  :root:not([data-theme=dark]) .header .nav>a:hover::before,:root:not([data-theme=dark]) .header .nav>a[aria-current=page]::before,:root:not([data-theme=dark]) .header .nav>a:hover::after,:root:not([data-theme=dark]) .header .nav>a[aria-current=page]::after{color:#fff}
+}
